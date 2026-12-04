@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Stopping, restarting, updating or backing up a server on Sharkord 0.0.31 or newer no longer takes
+  90 seconds and ends with a kill. Those releases ignore SIGTERM, so `sharkord@.service` now stops
+  Sharkord with SIGHUP, which ends it at once, as SIGTERM did on 0.0.30. The end-to-end tests now
+  run on Sharkord 0.0.33.
+
 ## 0.3.4 (2026-12-04)
 
 ### Changed

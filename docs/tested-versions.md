@@ -11,8 +11,8 @@ Updated with each release. The manager offers every published Sharkord release; 
 
 Still to be checked by hand before 0.1.0 is called done (see [docs/decisions.md](decisions.md), Open items): Ubuntu 26.04 and Linux Mint 22 on VMs, a real reboot with encrypted servers, the Sharkord desktop app against both certificate types, root certificates on an iPhone and an Android phone, UPnP on a real home router, firewalld, and a voice call between two machines.
 
-**Sharkord 0.0.31 doesn't exit when stopped, and 0.0.33 very likely doesn't either** (same mediasoup, still no signal handler; not yet run). Every stop, restart, update and backup waits out
-systemd's 90 seconds and then kills it, so those take a minute and a half longer and end with a
-SIGKILL (SQLite's journal keeps the database whole). 0.0.30 stops at once. The likely cause is
-0.0.31's mediasoup update, which also dropped `disableLiburing: true`. The end-to-end tests run on
-0.0.30 until a release stops cleanly (`e2eSharkord` in `internal/cli/e2e_0_helpers_linux_test.go`).
+**Sharkord 0.0.31 and newer ignore SIGTERM.** Measured under systemd on 2026-12-04: 0.0.30 stops in
+0.02 seconds; 0.0.31, 0.0.32 and 0.0.33 wait out systemd's 90 seconds and are killed, with SIGINT
+too. SIGHUP stops them at once, so `sharkord@.service` stops with `KillSignal=SIGHUP` (unreleased;
+with 0.3.4 and earlier, a stop on 0.0.31 and newer takes 90 seconds and ends with a SIGKILL). The
+end-to-end tests run on 0.0.33.

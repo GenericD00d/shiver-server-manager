@@ -31,13 +31,20 @@ const trackConnections = () => {
 
 const expectShiver = process.argv.includes('--expect-shiver');
 const shiverBundles = new Map();
+const pages = [];
 
 const join = async (name) => {
-  const context = await browser.newContext({ ignoreHTTPSErrors: insecure, permissions: ['microphone'] });
+  // A real browser's language. The runner's POSIX locale makes Chromium report `en-US@posix`,
+  // which Sharkord 0.0.33 throws on at start, leaving a blank page.
+  const context = await browser.newContext({ ignoreHTTPSErrors: insecure, permissions: ['microphone'], locale: 'en-US' });
   const page = await context.newPage();
+  pages.push([name, page]);
   page.on('response', (r) => {
     if (r.url().includes('/plugin-bundle/shiver/client/index.js')) shiverBundles.set(name, r.status());
+    if (r.status() >= 400) console.log(`[${name}] ${r.status()} ${r.url()}`);
   });
+  page.on('pageerror', (e) => console.log(`[${name}] page error: ${e.message}`));
+  page.on('requestfailed', (r) => console.log(`[${name}] failed ${r.url()}: ${r.failure()?.errorText}`));
   page.on('console', (m) => { if (m.type() === 'error') console.log(`[${name}] console: ${m.text()}`); });
   await page.addInitScript(trackConnections);
   await page.goto(url);
@@ -106,6 +113,12 @@ try {
 } catch (e) {
   failed = true;
   console.error(e);
+  // What each page was showing, since a missing element alone doesn't say why.
+  for (const [name, page] of pages) {
+    const text = await page.locator('body').innerText().catch((err) => `(unreadable: ${err.message})`);
+    console.error(`[${name}] page at ${page.url()} shows:
+${text.slice(0, 2000)}`);
+  }
 } finally {
   await browser.close();
 }

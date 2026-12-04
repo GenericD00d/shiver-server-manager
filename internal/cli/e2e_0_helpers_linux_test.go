@@ -53,10 +53,11 @@ func newE2E(t *testing.T) *e2e {
 }
 
 // e2eSharkord is the Sharkord release the end-to-end tests create and import
-// servers on. Not the newest: Sharkord 0.0.31 and newer (checked to 0.0.33)
-// don't exit on SIGTERM, so every stop waits out systemd's 90 seconds and the suite runs past its timeout
-// (docs/decisions.md, 2026-11-14). Move it on once a release stops cleanly.
-const e2eSharkord = "0.0.30"
+// servers on. 0.0.31 and newer ignore SIGTERM; the unit stops them with
+// SIGHUP instead (packaging/sharkord@.service). Were that to stop working,
+// every stop would wait out systemd's 90 seconds and the suite would run past
+// its timeout (docs/decisions.md, 2026-12-04).
+const e2eSharkord = "0.0.33"
 
 // pinned adds --version e2eSharkord to a create or import that doesn't name one.
 func pinned(args []string) []string {

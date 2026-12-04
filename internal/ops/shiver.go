@@ -149,7 +149,7 @@ func (s *Sys) swapPlugin(ctx context.Context, id string, inst *state.Instance, t
 // server is stopped, switches plugins on (first install, tested versions
 // only), starts once, and confirms Sharkord logged each as loaded;
 // otherwise every previous copy goes back. One stop and start for the lot
-// matters: a stop can take 90 seconds (Sharkord 0.0.31).
+// matters: each restart reloads every plugin and voice runtime.
 func (s *Sys) swapPlugins(ctx context.Context, id string, inst *state.Instance, tested sharkord.TestedVersion, staging string, all []staged) ([]string, error) {
 	s.emit(Event{Instance: id, Step: "backup", Status: "run"})
 	if _, err := s.Backup(ctx, id); err != nil {

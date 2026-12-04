@@ -118,11 +118,33 @@ for admins.
 
 Compared with v0.0.31 (0.0.32 is covered by the same diff): `PLUGIN_SDK_VERSION` is still 2 (the SDK only gained `users.update`, plugin pages and multi-value settings); env names, data paths, `/healthz`, the first-start token output, the token hash and the plugin log lines are the same; the release assets are the same. Four database migrations (0041 to 0044: settings for link previews, the media proxy and signed asset URLs, and a `metrics_samples` table). Sharkord runs them on start; an update that doesn't start rolls back to the pre-update backup, so the older version never sees the migrated database. The interface folder now holds `.br` and `.gz` copies, which backups already skip with the rest of `interface/`. mediasoup is still 3.32.2 and there is still no signal handler, so 0.0.33 is expected to stop as slowly as 0.0.31; not yet run, since no Linux machine was to hand. `e2eSharkord` stays on 0.0.30.
 
+## 2026-12-04: Stop Sharkord with SIGHUP
+
+**Why:** measured on GitHub's Ubuntu 24.04 runners, each Sharkord release run as a transient systemd
+unit (`systemd-run`, its own user and `HOME`, autoupdate off), started, `/healthz` answering, then
+`systemctl stop` timed: 0.0.30 stops in 0.02 seconds; 0.0.31, 0.0.32 and 0.0.33 all time out at 90
+seconds and are killed (`Result=timeout`). On 0.0.33, `KillSignal=SIGINT`, `KillMode=mixed` and
+both together time out the same way; `KillSignal=SIGHUP` stops it in 0.02 seconds with
+`Result=success`. By the time systemd kills, only the main process is left, so the mediasoup worker
+does exit. Sharkord has no signal handler of its own, so up to 0.0.30 SIGTERM ended it by default;
+from 0.0.31 something in the process listens for SIGTERM and SIGINT, which turns off that default
+without exiting. The likely source is 0.0.31's mediasoup update (3.19.19 to 3.32.2); the worker also
+went from several threads to one, as `disableLiburing: true` was dropped.
+
+**Consequences:** `sharkord@.service` sets `KillSignal=SIGHUP`. It ends Sharkord as abruptly as
+SIGTERM did on 0.0.30, and far sooner than the SIGKILL it got before; SQLite's journal keeps the
+database whole either way. The end-to-end tests move to 0.0.33.
+
+Moving them showed one more thing: on CI's runners, Chromium reports its language as `en-US@posix` (the
+runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@posix` at start, so
+the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
+only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
-- **Sharkord 0.0.31 and newer (0.0.33 checked in source) don't stop on SIGTERM** (docs/tested-versions.md). Report it to Sharkord with
-  a reproduction, and move `e2eSharkord` on once a release stops cleanly.
+- **Report to Sharkord that 0.0.31 and newer ignore SIGTERM and SIGINT** (2026-12-04 below), with
+  the reproduction there. Once a release exits on SIGTERM again, `KillSignal=SIGHUP` can go.
 
 Manual checks still to do:
 
