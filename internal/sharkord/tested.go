@@ -24,6 +24,7 @@ type TestedVersion struct {
 var Tested = []TestedVersion{
 	{Version: "0.0.30", PluginSDK: 2, DBSwitches: true},
 	{Version: "0.0.31", PluginSDK: 2, DBSwitches: true},
+	{Version: "0.0.33", PluginSDK: 2, DBSwitches: true},
 }
 
 // LatestTested is the newest version on the list.
