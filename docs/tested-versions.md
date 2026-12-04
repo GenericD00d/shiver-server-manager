@@ -4,6 +4,7 @@ Updated with each release. The manager offers every published Sharkord release; 
 
 | Manager | Sharkord | Plugin SDK | Shiver plugin | Caddy | Systems |
 | --- | --- | --- | --- | --- | --- |
+| 0.3.5 | 0.0.33 (CI) and 0.0.30 (CI); 0.0.31 and 0.0.32 stop measured by hand | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.4 | 0.0.33 (source checked; expected not to stop on SIGTERM, see below), 0.0.31 (source checked) and 0.0.30 (CI) | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.2 | 0.0.31 (source checked; doesn't stop on SIGTERM, see below) and 0.0.30 (CI) | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.2.0 | 0.0.30 | 2 | 0.3.2 (Shiver 0.2.7) | 2.11.7 (COPR), 2.11.x (apt), 2.11.4 (Tumbleweed), 2.10.0 (Leap 16) | Full tests: Ubuntu 24.04 amd64 and arm64, Debian 13, Fedora 44, AlmaLinux 9 and 10, openSUSE Tumbleweed and Leap 16 (CI; VMs amd64, SELinux enforcing on Fedora, AlmaLinux and Tumbleweed). Package install: Ubuntu 24.04 and 26.04, Debian 12 and 13, Fedora 43 and 44, AlmaLinux and Rocky Linux 9 and 10, openSUSE Leap 16 and Tumbleweed (CI, containers) |
@@ -13,6 +14,6 @@ Still to be checked by hand before 0.1.0 is called done (see [docs/decisions.md]
 
 **Sharkord 0.0.31 and newer ignore SIGTERM.** Measured under systemd on 2026-12-04: 0.0.30 stops in
 0.02 seconds; 0.0.31, 0.0.32 and 0.0.33 wait out systemd's 90 seconds and are killed, with SIGINT
-too. SIGHUP stops them at once, so `sharkord@.service` stops with `KillSignal=SIGHUP` (unreleased;
+too. SIGHUP stops them at once, so `sharkord@.service` stops with `KillSignal=SIGHUP` (0.3.5;
 with 0.3.4 and earlier, a stop on 0.0.31 and newer takes 90 seconds and ends with a SIGKILL). The
 end-to-end tests run on 0.0.33.
