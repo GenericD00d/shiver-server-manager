@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.4 (2026-12-04)
 
 ### Changed
 
+- CI looks up the latest Shiver release with its own token and seeds the manager's cache before
+  the end-to-end tests, which kept failing on GitHub's limit for unauthenticated calls (403).
 - Sharkord 0.0.33 is checked and added to the tested list. Known problem: like 0.0.31, it doesn't
   exit when stopped (same mediasoup, still no signal handler), so stops take 90 seconds and end
   with a kill. Pick 0.0.30 to avoid it.

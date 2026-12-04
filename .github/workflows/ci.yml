@@ -134,6 +134,20 @@ jobs:
           if sudo -u ssm-outsider sudo -n /usr/bin/shiver-server-manager version; then echo "a non-admin got in"; exit 1; fi
         env:
           SSM_PAM_PASSWORD: Ci-Only-Passw0rd
+      # The Shiver tests install the real plugin, which needs GitHub's API for the latest release.
+      # Unauthenticated calls are limited per address and runners share addresses, so the lookup
+      # often got 403. This looks it up with CI's token and seeds the manager's one-hour cache;
+      # the zip is still checked against the release's SHA256SUMS.txt.
+      - name: The latest Shiver release, looked up with CI's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/GenericD00d/Shiver/releases/latest --jq '{tag: .tag_name,
+          zipName: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].name),
+          zipURL: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].browser_download_url),
+          sumsURL: ([.assets[] | select(.name == "SHA256SUMS.txt")][0].browser_download_url),
+          fetchedAt: (now | todate)}' > shiver-release.json
+          sudo install -D -m 600 shiver-release.json /var/lib/shiver-server-manager/cache/shiver-release.json
       - name: Start Pebble (Let's Encrypt's test server)
         run: |
           git clone -q --depth 1 --branch v2.10.1 https://github.com/letsencrypt/pebble /tmp/pebble
@@ -256,6 +270,19 @@ jobs:
         with:
           path: /tmp/vm/*.qcow2
           key: vm-image-${{ matrix.system }}-${{ steps.week.outputs.week }}
+      # The Shiver tests install the real plugin, which needs GitHub's API for the latest release.
+      # Unauthenticated calls are limited per address and runners share addresses, so the lookup
+      # often got 403. This looks it up with CI's token and seeds the manager's one-hour cache;
+      # the zip is still checked against the release's SHA256SUMS.txt.
+      - name: The latest Shiver release, looked up with CI's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/GenericD00d/Shiver/releases/latest --jq '{tag: .tag_name,
+          zipName: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].name),
+          zipURL: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].browser_download_url),
+          sumsURL: ([.assets[] | select(.name == "SHA256SUMS.txt")][0].browser_download_url),
+          fetchedAt: (now | todate)}' > vm/shiver-release.json
       - name: End-to-end tests in the VM
         run: bash test/vm/run.sh ${{ matrix.system }} vm
       - name: VM console
