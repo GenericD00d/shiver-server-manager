@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Sharkord 0.0.33 is checked and added to the tested list. Known problem: like 0.0.31, it doesn't
+  exit when stopped (same mediasoup, still no signal handler), so stops take 90 seconds and end
+  with a kill. Pick 0.0.30 to avoid it.
+
 ## 0.3.3 (2026-11-14)
 
 ### Added

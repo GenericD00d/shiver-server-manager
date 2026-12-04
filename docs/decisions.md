@@ -114,10 +114,14 @@ stop waits out systemd's 90 seconds and is killed. The tests now create and impo
 (`e2eSharkord`), since what they check is the manager; docs/tested-versions.md records the problem
 for admins.
 
+## 2026-12-03: Verified against Sharkord v0.0.33 source
+
+Compared with v0.0.31 (0.0.32 is covered by the same diff): `PLUGIN_SDK_VERSION` is still 2 (the SDK only gained `users.update`, plugin pages and multi-value settings); env names, data paths, `/healthz`, the first-start token output, the token hash and the plugin log lines are the same; the release assets are the same. Four database migrations (0041 to 0044: settings for link previews, the media proxy and signed asset URLs, and a `metrics_samples` table). Sharkord runs them on start; an update that doesn't start rolls back to the pre-update backup, so the older version never sees the migrated database. The interface folder now holds `.br` and `.gz` copies, which backups already skip with the rest of `interface/`. mediasoup is still 3.32.2 and there is still no signal handler, so 0.0.33 is expected to stop as slowly as 0.0.31; not yet run, since no Linux machine was to hand. `e2eSharkord` stays on 0.0.30.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
-- **Sharkord 0.0.31 doesn't stop on SIGTERM** (docs/tested-versions.md). Report it to Sharkord with
+- **Sharkord 0.0.31 and newer (0.0.33 checked in source) don't stop on SIGTERM** (docs/tested-versions.md). Report it to Sharkord with
   a reproduction, and move `e2eSharkord` on once a release stops cleanly.
 
 Manual checks still to do:
