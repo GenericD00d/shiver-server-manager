@@ -135,6 +135,11 @@ went from several threads to one, as `disableLiburing: true` was dropped.
 SIGTERM did on 0.0.30, and far sooner than the SIGKILL it got before; SQLite's journal keeps the
 database whole either way. The end-to-end tests move to 0.0.33.
 
+Moving them showed one more thing: on CI's runners, Chromium reports its language as `en-US@posix` (the
+runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@posix` at start, so
+the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
+only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
