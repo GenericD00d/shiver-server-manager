@@ -140,6 +140,18 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Pin the tested Sharkord builds
+
+**Why:** a review found that Sharkord binaries were checked only against the `release.json` in the
+same upstream release, so a changed upstream release of a tested version would install without
+notice.
+
+**What:** each `Tested` entry now holds both Linux builds' SHA-256, and `Install` refuses a tested
+version whose `release.json` gives anything else. Versions not on the list keep the release's own
+check. The hashes for 0.0.30, 0.0.31 and 0.0.33 were taken from each `release.json` on 2026-12-10
+and matched against the downloaded files. `TestInstallChecksTestedChecksum`,
+`TestTestedVersionsPinBothBuilds`.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).

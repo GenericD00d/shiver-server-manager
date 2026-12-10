@@ -225,6 +225,9 @@ func (c *Client) Install(ctx context.Context, optDir, version string) error {
 	if sum == "" {
 		return fmt.Errorf("release.json for %s doesn't list %s", version, asset)
 	}
+	if t, ok := FindTested(version); ok && t.SHA256[asset] != "" && t.SHA256[asset] != sum {
+		return fmt.Errorf("Sharkord %s's %s has changed since the manager tested it: release.json gives %s, tested %s", version, asset, sum, t.SHA256[asset])
+	}
 
 	dir := filepath.Dir(dst)
 	if err := fsutil.MkdirAllMode(dir, 0o755); err != nil {

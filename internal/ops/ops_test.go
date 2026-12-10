@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -184,6 +185,13 @@ func newHarness(t *testing.T) *harness {
 	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+	// The fake binary stands in for the tested builds, so it's what they pin.
+	tested := sharkord.Tested
+	sharkord.Tested = slices.Clone(tested)
+	for i := range sharkord.Tested {
+		sharkord.Tested[i].SHA256 = map[string]string{asset: hex.EncodeToString(sum[:])}
+	}
+	t.Cleanup(func() { sharkord.Tested = tested })
 
 	h := &harness{root: root, sys: &fakeSystem{users: map[string]bool{}, enabled: map[string]bool{}, active: map[string]bool{}}, healthy: true}
 	h.fake = &run.Fake{Handler: h.sys.handle}
