@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- The login pause now holds when many logins arrive at once, and the web page runs at most 4
+  password checks at a time. Failed logins on the web page are counted per address and username,
+  and per address across usernames, apart from the terminal's count, so they no longer pause an
+  admin's terminal login.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed

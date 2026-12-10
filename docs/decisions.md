@@ -140,6 +140,28 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Count login attempts before PAM, and the web page's apart from the terminal's
+
+**Why:** a review found the pause could be outrun. Attempts were counted only after PAM failed, the
+web page built a new throttle for each request, and nothing locked the counts file between the CLI
+and the web page. With the page on a domain, guesses in parallel got far more than 5 tries, and
+failures on the page could keep an admin's terminal login paused.
+
+**What:** an attempt counts when it starts, under a mutex and a flock on the counts file; a success
+clears the username's count. The web page shares one throttle and runs at most 4 password checks at
+once (a 429 past that). At the owner's choice, web attempts are counted by client address and
+username, and by address alone at 20, apart from the terminal's per-username count. The address is
+the rightmost `X-Forwarded-For` entry when the request comes from Caddy on loopback; an IPv6 client
+counts by its /64. A success forgets only its own attempt from the per-address count, so logging in
+neither adds up nor wipes other failures. Every save drops expired entries, and the file keeps at
+most 10,000 keys.
+
+**Tested by:** `TestThrottleHoldsUnderParallelAttempts` (failed before the change: all 50 parallel
+attempts reached PAM), `TestParallelLoginsShareTheThrottle`, `TestLoginsAtOnceAreCapped`,
+`TestWebFailuresDontPauseTheTerminal`, `TestClientLimitSpansUsernames`,
+`TestSuccessForgetsOnlyItsOwnClientAttempt`, `TestStaleKeysArePruned`, `TestKeysAreCapped`,
+`TestClientAddr`.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).

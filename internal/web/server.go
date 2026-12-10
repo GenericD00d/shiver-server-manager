@@ -50,8 +50,12 @@ type Server struct {
 	Sessions *Sessions
 	Jobs     *Jobs
 	Read     Reader
-	// Login checks an admin's password (and code) and group.
-	Login func(user string, p auth.Prompter) error
+	// Auth checks a password (and code); Throttle limits attempts, one for
+	// the whole server so parallel requests share it; IsAdmin defaults to the
+	// real group check.
+	Auth     auth.Authenticator
+	Throttle *auth.Throttle
+	IsAdmin  func(username string) (bool, error)
 	// LogFile is the manager's action log.
 	LogFile string
 	// Hosts are the Host headers accepted (localhost names plus the admin
@@ -64,10 +68,55 @@ type Server struct {
 	RootCert   string
 	// UploadsDir holds files uploaded for an action (empty: no uploads).
 	UploadsDir string
+
+	pamSlots chan struct{}
+}
+
+// MaxLogins is how many password checks the page runs at once.
+const MaxLogins = 4
+
+var errBusy = errors.New("too many logins at once; try again in a moment")
+
+// checkLogin logs user in for the client that sent r.
+func (s *Server) checkLogin(r *http.Request, user string, p auth.Prompter) error {
+	select {
+	case s.pamSlots <- struct{}{}:
+		defer func() { <-s.pamSlots }()
+	default:
+		return errBusy
+	}
+	return (&auth.Login{Auth: s.Auth, Throttle: s.Throttle, Client: clientAddr(r), IsAdmin: s.IsAdmin}).Run(user, p)
+}
+
+// clientAddr is the address a request came from: the rightmost
+// X-Forwarded-For entry when Caddy, on loopback, forwarded it. An IPv6 client
+// is counted by its /64, which one machine usually holds whole.
+func clientAddr(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	if ip != nil && ip.IsLoopback() {
+		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+			last := xff[len(xff)-1]
+			if fwd := net.ParseIP(strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])); fwd != nil {
+				ip = fwd
+			}
+		}
+	}
+	if ip == nil {
+		return host
+	}
+	if ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	return ip.String()
 }
 
 // Handler routes every request.
 func (s *Server) Handler() http.Handler {
+	s.pamSlots = make(chan struct{}, MaxLogins)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.authed(s.logout))
@@ -194,8 +243,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := &webPrompter{password: body.Password, code: body.Code}
-	err := s.Login(body.Username, p)
+	err := s.checkLogin(r, body.Username, p)
 	switch {
+	case errors.Is(err, errBusy):
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": err.Error()})
+		return
 	case errors.Is(err, ErrCodeNeeded) || (err != nil && p.asked != "" && body.Code == ""):
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"needCode": true, "prompt": p.asked})
 		return
@@ -328,12 +380,16 @@ func (s *Server) rootCert(w http.ResponseWriter, r *http.Request, sess *Session)
 }
 
 // reauth checks the admin's password again, for sensitive actions.
-func (s *Server) reauth(sess *Session, password, code string) error {
+func (s *Server) reauth(r *http.Request, sess *Session, password, code string) error {
 	if password == "" {
 		return errors.New("this needs your password again")
 	}
 	p := &webPrompter{password: password, code: code}
-	if err := s.Login(sess.User, p); err != nil {
+	if err := s.checkLogin(r, sess.User, p); err != nil {
+		var thr *auth.ThrottledError
+		if errors.Is(err, errBusy) || errors.As(err, &thr) {
+			return err
+		}
 		if errors.Is(err, ErrCodeNeeded) {
 			return errors.New("this needs your password and code again")
 		}
@@ -361,7 +417,7 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request, sess *Session) {
 		return
 	}
 	if a.Reauth {
-		if err := s.reauth(sess, body.Password, body.Code); err != nil {
+		if err := s.reauth(r, sess, body.Password, body.Code); err != nil {
 			s.logAs(sess.User, "web reauth", err, "for", name)
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 			return
@@ -388,7 +444,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request, sess *Session) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": c.err.Error()})
 		return
 	}
-	if err := s.reauth(sess, body.Password, body.Code); err != nil {
+	if err := s.reauth(r, sess, body.Password, body.Code); err != nil {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}
