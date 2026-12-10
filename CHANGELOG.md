@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- The list of Shiver plugins on offer is built into the manager instead of read from GitHub, so it
+  changes only with a manager release, and only plugins from the Shiver repositories are accepted.
+  A new plugin now appears when you update the manager. Reading the list no longer needs a GitHub
+  token.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed
