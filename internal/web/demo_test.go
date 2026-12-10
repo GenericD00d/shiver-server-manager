@@ -62,16 +62,20 @@ func TestDemo(t *testing.T) {
 		return 0, nil
 	}
 	s := &Server{Version: "0.1.0", Sessions: NewSessions(), Jobs: NewJobs(run), Read: read,
-		Login: func(user string, p auth.Prompter) error {
-			pw, _ := p.Hidden("Password:")
-			if user == "admin" && pw == "demo" {
-				return nil
-			}
-			return auth.ErrBadLogin
-		},
+		Auth: demoPAM{}, IsAdmin: func(u string) (bool, error) { return u == "admin", nil },
 		LogFile: filepath.Join(dir, "log"), Static: StaticFS(), HealthFile: health}
 	t.Log("serving on http://127.0.0.1:8443 (admin / demo)")
 	if err := http.ListenAndServe("127.0.0.1:8443", s.Handler()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// demoPAM accepts admin's demo password.
+type demoPAM struct{}
+
+func (demoPAM) Authenticate(user string, p auth.Prompter) error {
+	if pw, _ := p.Hidden("Password:"); user == "admin" && pw == "demo" {
+		return nil
+	}
+	return auth.ErrBadLogin
 }
