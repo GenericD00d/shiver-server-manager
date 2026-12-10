@@ -23,6 +23,8 @@ import (
 
 	"filippo.io/age"
 	"github.com/klauspost/compress/zstd"
+
+	"github.com/GenericD00d/shiver-server-manager/internal/fsutil"
 )
 
 // Manifest describes an archive.
@@ -221,6 +223,25 @@ type ReadOpts struct {
 	Dest string
 	// Owner sets the unpacked files' owner (nil leaves root).
 	Chown func(path string) error
+	// MaxBytes caps the unpacked files' total size; 0 means MaxRestore or
+	// Dest's free space less RestoreMargin, whichever is lower.
+	MaxBytes int64
+}
+
+const (
+	// MaxRestore is the most an archive may unpack to.
+	MaxRestore = 1 << 40
+	// RestoreMargin is the space a restore leaves free on Dest's file system.
+	RestoreMargin = 1 << 30
+)
+
+// restoreCap is the default MaxBytes for dest.
+func restoreCap(dest string) (int64, error) {
+	free, err := fsutil.FreeBytes(dest)
+	if err != nil {
+		return 0, err
+	}
+	return max(0, min(MaxRestore, int64(min(free, 1<<62))-RestoreMargin)), nil
 }
 
 // Read decrypts and unpacks an archive into o.Dest, returning its manifest.
@@ -260,6 +281,13 @@ func Read(r io.Reader, o ReadOpts) (Manifest, error) {
 		}
 		return o.Chown(filepath.Join(o.Dest, filepath.FromSlash(rel)))
 	}
+	limit := o.MaxBytes
+	if limit == 0 {
+		if limit, err = restoreCap(o.Dest); err != nil {
+			return m, err
+		}
+	}
+	left := limit
 	tr := tar.NewReader(zr)
 	sawManifest := false
 	for {
@@ -296,6 +324,12 @@ func Read(r io.Reader, o ReadOpts) (Manifest, error) {
 				return m, err
 			}
 		case h.Typeflag == tar.TypeReg:
+			// The header's size is what the tar reader will give, so checking it
+			// first stops a decompression bomb before anything is written.
+			if h.Size > left {
+				return m, fmt.Errorf("the archive unpacks to more than %.1f GiB, the most this restore can use (the free space less 1 GiB, up to 1 TiB)", float64(limit)/(1<<30))
+			}
+			left -= h.Size
 			if dir := filepath.FromSlash(path.Dir(rel)); dir != "." {
 				if err := root.MkdirAll(dir, 0o700); err != nil {
 					return m, err

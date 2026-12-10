@@ -140,6 +140,17 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Cap what a restore unpacks
+
+**Why:** a review found that restores and imports unpacked with no size limit, although SECURITY.md
+and AGENTS.md said archives were unpacked under size caps. A small archive that decompresses to a
+huge file could fill the disk and stop every server on the machine.
+
+**What:** `backup.Read` refuses an entry whose size would take the total past the lower of 1 TiB and
+the destination's free space less 1 GiB. The size comes from the tar header, which is all the
+reader will give for that entry, so it's checked before anything is written; the caller removes the
+staging folder. `TestReadStopsAtSizeCap`.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).

@@ -41,7 +41,7 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
 | A server's own process, and anything else running as `sharkord-<id>`, such as a plugin | That server's data folder, which the manager reads and writes as root | The unit's hardening (`packaging/sharkord@.service`); root reads and writes that folder only through `os.Root`, which never follows a link out of it, and unpacks into staging folders the server's user can't write |
 | Browsers reaching the web page | `127.0.0.1:8443`, or an admin domain through Caddy | PAM login and group check, the login throttle, sessions with idle and absolute limits, a Host allow-list, same-origin plus the app's header on every change, a strict CSP, the password again for destructive actions, and fixed commands per action |
 | Downloads: Sharkord, the manager's own packages, the plugins, `plugins.json` | GitHub, over HTTPS | SHA-256 checksums from the same release. These catch a damaged download, not a compromised account; see [Design decisions](#design-decisions-worth-knowing) |
-| Archives an admin restores or imports, and plugin archives | Files the admin names | Plain files and folders only, relative paths, size caps, `O_EXCL` |
+| Archives an admin restores or imports, and plugin archives | Files the admin names | Plain files and folders only, relative paths, size caps (a restore or import: the free space less 1 GiB, up to 1 TiB, checked before each file is written), `O_EXCL` |
 | A folder imported from another install | `import` | Walked with `Lstat`; links, device files and pipes refused |
 | Anyone on the internet | Caddy on 443, and each server's voice ports | Caddy's TLS, and firewall rules for each server's own ports only |
 
