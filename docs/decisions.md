@@ -140,6 +140,19 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Log in once, before any command runs
+
+**Why:** a review found that, although AGENTS.md said the login was enforced in `PersistentPreRunE`,
+that hook only checked Linux, root and file ownership; each command logged in itself. Every command
+did, but sudoers lets admins run any command as root with no password, so one that forgot would
+have skipped the login. `noRootNeeded` also matched a command's own name, so a future subcommand
+called `version` or `help` would have skipped the root checks.
+
+**What:** `PersistentPreRunE` now logs in for every command, by full path, except `version`, `help`,
+`completion` and `internal-*` (no root needed) and the menu and `web serve` (their own login).
+`login` does nothing once the run has a session, so commands run from the menu don't ask again.
+`TestEveryCommandLogsIn` walks the whole command tree.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
