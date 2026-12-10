@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- A Sharkord version on the tested list must match the build the manager was tested with, not just
+  its own release's checksum. Sharkord 0.0.30, 0.0.31 and 0.0.33 are pinned for both Linux builds.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed
