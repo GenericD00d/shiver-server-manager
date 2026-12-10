@@ -147,7 +147,9 @@ and AGENTS.md said archives were unpacked under size caps. A small archive that 
 huge file could fill the disk and stop every server on the machine.
 
 **What:** `backup.Read` refuses an entry whose size would take the total past the lower of 1 TiB and
-the destination's free space less 1 GiB. The size comes from the tar header, which is all the
+the destination's free space less a margin: 1 GiB, or a twentieth of a smaller file system, since
+an encrypted server's container can be 1 GiB in all (the end-to-end import into one failed with a
+flat 1 GiB). The size comes from the tar header, which is all the
 reader will give for that entry, so it's checked before anything is written; the caller removes the
 staging folder. `TestReadStopsAtSizeCap`.
 

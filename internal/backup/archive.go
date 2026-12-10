@@ -224,14 +224,16 @@ type ReadOpts struct {
 	// Owner sets the unpacked files' owner (nil leaves root).
 	Chown func(path string) error
 	// MaxBytes caps the unpacked files' total size; 0 means MaxRestore or
-	// Dest's free space less RestoreMargin, whichever is lower.
+	// Dest's free space less a margin, whichever is lower (restoreCap).
 	MaxBytes int64
 }
 
 const (
 	// MaxRestore is the most an archive may unpack to.
 	MaxRestore = 1 << 40
-	// RestoreMargin is the space a restore leaves free on Dest's file system.
+	// RestoreMargin is the most space a restore leaves free on Dest's file
+	// system; a small one, such as an encrypted server's container, keeps a
+	// twentieth of its size instead.
 	RestoreMargin = 1 << 30
 )
 
@@ -241,7 +243,16 @@ func restoreCap(dest string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return max(0, min(MaxRestore, int64(min(free, 1<<62))-RestoreMargin)), nil
+	total, err := fsutil.TotalBytes(dest)
+	if err != nil {
+		return 0, err
+	}
+	return capFor(free, total), nil
+}
+
+func capFor(free, total uint64) int64 {
+	margin := min(RestoreMargin, int64(min(total, 1<<62)/20))
+	return max(0, min(MaxRestore, int64(min(free, 1<<62))-margin))
 }
 
 // Read decrypts and unpacks an archive into o.Dest, returning its manifest.
@@ -327,7 +338,7 @@ func Read(r io.Reader, o ReadOpts) (Manifest, error) {
 			// The header's size is what the tar reader will give, so checking it
 			// first stops a decompression bomb before anything is written.
 			if h.Size > left {
-				return m, fmt.Errorf("the archive unpacks to more than %.1f GiB, the most this restore can use (the free space less 1 GiB, up to 1 TiB)", float64(limit)/(1<<30))
+				return m, fmt.Errorf("the archive unpacks to more than %d MiB, the most this restore can use (the free space less a margin, up to 1 TiB)", limit>>20)
 			}
 			left -= h.Size
 			if dir := filepath.FromSlash(path.Dir(rel)); dir != "." {
