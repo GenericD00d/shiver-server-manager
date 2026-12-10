@@ -23,6 +23,8 @@ import (
 
 	"filippo.io/age"
 	"github.com/klauspost/compress/zstd"
+
+	"github.com/GenericD00d/shiver-server-manager/internal/fsutil"
 )
 
 // Manifest describes an archive.
@@ -221,6 +223,36 @@ type ReadOpts struct {
 	Dest string
 	// Owner sets the unpacked files' owner (nil leaves root).
 	Chown func(path string) error
+	// MaxBytes caps the unpacked files' total size; 0 means MaxRestore or
+	// Dest's free space less a margin, whichever is lower (restoreCap).
+	MaxBytes int64
+}
+
+const (
+	// MaxRestore is the most an archive may unpack to.
+	MaxRestore = 1 << 40
+	// RestoreMargin is the most space a restore leaves free on Dest's file
+	// system; a small one, such as an encrypted server's container, keeps a
+	// twentieth of its size instead.
+	RestoreMargin = 1 << 30
+)
+
+// restoreCap is the default MaxBytes for dest.
+func restoreCap(dest string) (int64, error) {
+	free, err := fsutil.FreeBytes(dest)
+	if err != nil {
+		return 0, err
+	}
+	total, err := fsutil.TotalBytes(dest)
+	if err != nil {
+		return 0, err
+	}
+	return capFor(free, total), nil
+}
+
+func capFor(free, total uint64) int64 {
+	margin := min(RestoreMargin, int64(min(total, 1<<62)/20))
+	return max(0, min(MaxRestore, int64(min(free, 1<<62))-margin))
 }
 
 // Read decrypts and unpacks an archive into o.Dest, returning its manifest.
@@ -260,6 +292,13 @@ func Read(r io.Reader, o ReadOpts) (Manifest, error) {
 		}
 		return o.Chown(filepath.Join(o.Dest, filepath.FromSlash(rel)))
 	}
+	limit := o.MaxBytes
+	if limit == 0 {
+		if limit, err = restoreCap(o.Dest); err != nil {
+			return m, err
+		}
+	}
+	left := limit
 	tr := tar.NewReader(zr)
 	sawManifest := false
 	for {
@@ -296,6 +335,12 @@ func Read(r io.Reader, o ReadOpts) (Manifest, error) {
 				return m, err
 			}
 		case h.Typeflag == tar.TypeReg:
+			// The header's size is what the tar reader will give, so checking it
+			// first stops a decompression bomb before anything is written.
+			if h.Size > left {
+				return m, fmt.Errorf("the archive unpacks to more than %d MiB, the most this restore can use (the free space less a margin, up to 1 TiB)", limit>>20)
+			}
+			left -= h.Size
 			if dir := filepath.FromSlash(path.Dir(rel)); dir != "." {
 				if err := root.MkdirAll(dir, 0o700); err != nil {
 					return m, err

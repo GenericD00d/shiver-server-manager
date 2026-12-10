@@ -255,3 +255,43 @@ func TestRecordKeepsN(t *testing.T) {
 		t.Fatalf("files %v", files)
 	}
 }
+
+// A small archive that unpacks to far more than the cap is refused before
+// anything is written, as a zstd bomb would be.
+func TestReadStopsAtSizeCap(t *testing.T) {
+	id, _ := age.GenerateX25519Identity()
+	archive := evil(t, id, &tar.Header{Name: "data/zeros", Size: 64 << 20, Typeflag: tar.TypeReg, Mode: 0o600})
+	dest := t.TempDir()
+	if _, err := Read(bytes.NewReader(archive), ReadOpts{Identity: id, Dest: dest, MaxBytes: 1 << 20}); err == nil {
+		t.Fatal("unpacked past the cap")
+	}
+	if left, _ := os.ReadDir(dest); len(left) != 0 {
+		t.Fatalf("left %d entries behind", len(left))
+	}
+	// The cap counts across files, not per file.
+	archive = evil(t, id,
+		&tar.Header{Name: "data/a", Size: 600 << 10, Typeflag: tar.TypeReg, Mode: 0o600},
+		&tar.Header{Name: "data/b", Size: 600 << 10, Typeflag: tar.TypeReg, Mode: 0o600})
+	if _, err := Read(bytes.NewReader(archive), ReadOpts{Identity: id, Dest: t.TempDir(), MaxBytes: 1 << 20}); err == nil {
+		t.Fatal("two files past the cap together were accepted")
+	}
+}
+
+// A small file system, such as an encrypted server's 1 GiB container, keeps a
+// twentieth of its size free rather than a whole GiB, which would leave nothing.
+func TestRestoreCapMargin(t *testing.T) {
+	const gib = 1 << 30
+	for _, c := range []struct {
+		free, total uint64
+		want        int64
+	}{
+		{900 << 20, gib, 900<<20 - gib/20},
+		{50 * gib, 100 * gib, 49 * gib},
+		{4 << 40, 8 << 40, MaxRestore},
+		{10 << 20, gib, 0},
+	} {
+		if got := capFor(c.free, c.total); got != c.want {
+			t.Errorf("free %d of %d: cap %d, want %d", c.free, c.total, got, c.want)
+		}
+	}
+}

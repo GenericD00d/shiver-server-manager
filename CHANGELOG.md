@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- Restoring a backup or importing an export stops, and removes what it unpacked, if the archive
+  would unpack to more than the free space less a margin (1 GiB, or a twentieth of a smaller disk),
+  or more than 1 TiB, so a damaged or hostile archive can't fill the disk.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed
