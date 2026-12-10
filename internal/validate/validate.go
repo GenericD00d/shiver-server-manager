@@ -29,3 +29,14 @@ func Username(name string) error {
 	}
 	return nil
 }
+
+var dockerName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,127}$`)
+
+// DockerName checks a container name or ID, by Docker's own rule, before it
+// reaches a docker command line.
+func DockerName(name string) error {
+	if !dockerName.MatchString(name) {
+		return fmt.Errorf("invalid Docker container name %q", name)
+	}
+	return nil
+}

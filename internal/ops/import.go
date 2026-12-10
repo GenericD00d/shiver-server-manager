@@ -19,6 +19,7 @@ import (
 	"github.com/GenericD00d/shiver-server-manager/internal/run"
 	"github.com/GenericD00d/shiver-server-manager/internal/sharkord"
 	"github.com/GenericD00d/shiver-server-manager/internal/state"
+	"github.com/GenericD00d/shiver-server-manager/internal/validate"
 	"github.com/GenericD00d/shiver-server-manager/internal/vault"
 )
 
@@ -326,10 +327,22 @@ func (s *Sys) stepImportToken(id string) Step {
 	}
 }
 
+// StopDocker stops a Docker container, for an import's final copy.
+func StopDocker(ctx context.Context, r run.Runner, container string) error {
+	if err := validate.DockerName(container); err != nil {
+		return err
+	}
+	_, err := r.Run(ctx, run.Cmd{Name: "docker", Args: []string{"stop", "--", container}, Timeout: 2 * time.Minute})
+	return err
+}
+
 // DockerVolume finds the host folder mounted at Sharkord's data path in a
 // Docker container.
 func DockerVolume(ctx context.Context, r run.Runner, container string) (string, error) {
-	res, err := r.Run(ctx, run.Cmd{Name: "docker", Args: []string{"inspect", container, "--format", "{{json .Mounts}}"}})
+	if err := validate.DockerName(container); err != nil {
+		return "", err
+	}
+	res, err := r.Run(ctx, run.Cmd{Name: "docker", Args: []string{"inspect", "--format", "{{json .Mounts}}", "--", container}})
 	if err != nil {
 		return "", err
 	}

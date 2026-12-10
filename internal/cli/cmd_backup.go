@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -345,11 +344,7 @@ func (a *App) askStopSource(cmd *cobra.Command, src ops.ImportSource, who string
 		if !ok {
 			return errors.New("the old server must be stopped for the final copy; run the import again when it is")
 		}
-		res := exec.CommandContext(cmd.Context(), "/usr/bin/docker", "stop", src.Docker)
-		if out, err := res.CombinedOutput(); err != nil {
-			return fmt.Errorf("docker stop: %v: %s", err, out)
-		}
-		return nil
+		return ops.StopDocker(cmd.Context(), a.runner, src.Docker)
 	}
 	if !a.term.isTerminal() {
 		return fmt.Errorf("the old server is still running (%s); stop it and run the import again", who)
