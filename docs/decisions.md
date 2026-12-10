@@ -140,6 +140,18 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Name the programs run outside internal/run, and check Docker names
+
+**Why:** a review found six direct `os/exec` calls, though AGENTS.md said every program ran through
+`internal/run`, and that the container name after `docker:` reached `docker inspect` and `docker
+stop` unchecked. All the calls used fixed programs and argument lists, so nothing was injectable,
+but the rule and the code disagreed.
+
+**What:** `docker stop` now runs through `internal/run`. The other five run as another user or
+stream output, which `internal/run` doesn't do, so AGENTS.md names them, and
+`TestNoOtherFileImportsOSExec` fails if any other file imports `os/exec`. Container names are
+checked against Docker's own pattern and passed after `--`.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
