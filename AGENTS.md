@@ -68,7 +68,8 @@ SECURITY.md explains why each one matters.
 |---|---|---|
 | Every command except `version`, `help` and `completion` logs in when started through sudo | `PersistentPreRunE` in `internal/cli/cli.go`, `login` in `internal/cli/session.go` | `TestNonLinuxOrNonRootRefused`, the e2e login tests |
 | Hidden `internal-*` commands refuse root, because the sudoers rule allows any arguments | `refuseRoot` in `internal/cli/cli.go` | `TestInternalCommandsRefuseRoot` |
-| The environment is dropped and `PATH` fixed before anything runs, and the manager refuses to start if its own files are writable by anyone but root | `internal/sysenv/` | Review |
+| The environment is dropped and `PATH` fixed before anything runs, and the manager refuses to start if its own files are writable by anyone but root | `internal/sysenv/` | `TestSetupReplacesTheEnvironment`, `TestCheckPathsRefusesWritableOrForeign`, `TestRootOnlyFilesSitUnderGuardedFolders` |
+| State and secret files are written atomically with an exact mode, never through a link | `internal/fsutil/atomic.go` | `internal/fsutil/atomic_test.go` |
 | External programs run only through `internal/run`: an argument list, never a shell; a timeout; secrets redacted | `internal/run/run.go` | `internal/run/run_test.go` |
 | Secrets never go in a command's arguments, where other users can read them from `/proc`. They go on stdin | `internal/luks/`, `internal/run/` | `internal/luks/luks_test.go` |
 | Input is validated before it goes into any name or path | `internal/validate/` | Its tests |
