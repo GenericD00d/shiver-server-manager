@@ -66,7 +66,7 @@ SECURITY.md explains why each one matters.
 
 | Rule | Enforced in | Tested by |
 |---|---|---|
-| Every command except `version`, `help` and `completion` logs in when started through sudo | `PersistentPreRunE` in `internal/cli/cli.go`, `login` in `internal/cli/session.go` | `TestNonLinuxOrNonRootRefused`, the e2e login tests |
+| Every command logs in when started through sudo, before it runs. The exceptions are `version`, `help`, `completion` and the `internal-*` commands, which need no root, and the menu and `web serve`, which log in their own way | `PersistentPreRunE`, `noRootNeeded` and `noLogin` in `internal/cli/cli.go`, `login` in `internal/cli/session.go` | `TestEveryCommandLogsIn`, `TestNonLinuxOrNonRootRefused`, the e2e login tests |
 | Hidden `internal-*` commands refuse root, because the sudoers rule allows any arguments | `refuseRoot` in `internal/cli/cli.go` | `TestInternalCommandsRefuseRoot` |
 | The environment is dropped and `PATH` fixed before anything runs, and the manager refuses to start if its own files are writable by anyone but root | `internal/sysenv/` | Review |
 | External programs run only through `internal/run`: an argument list, never a shell; a timeout; secrets redacted | `internal/run/run.go` | `internal/run/run_test.go` |
@@ -95,8 +95,8 @@ SECURITY.md explains why each one matters.
 
 ## When you change something
 
-- **A new command**: it logs in, through `withOps` or `login`. A new hidden `internal-*` command
-  calls `refuseRoot` first. Document it in `docs/admin-guide.md`.
+- **A new command**: `PersistentPreRunE` logs it in; don't add it to `noRootNeeded` or `noLogin`
+  without a reason in docs/decisions.md. A new hidden `internal-*` command calls `refuseRoot` first. Document it in `docs/admin-guide.md`.
 - **A new web action**: map it in `internal/web/actions.go` with every input validated.
   `TestEveryWebActionIsARealCommand` checks it is a real command.
 - **A new file or setting on the system**: add it to "What the manager changes on the system" in
