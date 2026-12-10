@@ -12,6 +12,10 @@ Installed managers find it through self-update.
 - **Before tagging**, turn `## Unreleased` in CHANGELOG.md into `## <version> (<YYYY-MM-DD>)`.
 - **Versions compare** as `selfupdate.ValidVersion` and `selfupdate.Newer` read them: `v1.2.3`, with
   an optional pre-release part.
+- **A published version is never deleted or replaced.** A bad release is fixed by the next version.
+  Checksums only prove a download matches its own release, so "same version, same bytes" is the one
+  guarantee left; reusing a number breaks it. A tag ruleset on `v*` (Settings, Rules) blocks
+  deleting or moving a release tag.
 
 ## Keys
 
