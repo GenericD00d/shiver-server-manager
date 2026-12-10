@@ -140,6 +140,17 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Build the plugin list in, at the owner's request
+
+**Why:** the manager read `plugins.json` from the repository's main branch at run time, and accepted
+any repository it named. A commit to main changed, within the hour, where every installed manager
+took plugins from, with no release involved; plugins run inside Sharkord with a server's data.
+
+**What:** at the owner's choice (bundled rather than live), `plugins.json` is embedded with
+`go:embed` (`plugins.go`), so the list changes only with a release, and `Catalog.Check` refuses
+repositories outside `GenericD00d/`. Plugins' releases are still read live. The live list existed so
+a token could read it while the repository was private; that's no longer needed.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).

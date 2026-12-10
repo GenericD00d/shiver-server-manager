@@ -16,7 +16,7 @@ import (
 	"github.com/GenericD00d/shiver-server-manager/internal/plugins"
 )
 
-// fakeCatalog serves a plugins.json with temp-share, whose latest release
+// fakeCatalog sets a plugins.json with temp-share, whose latest release
 // (the version can be changed) holds the plugin with the given id, and
 // media-player at the same version.
 func fakeCatalog(t *testing.T, h *harness) (version, archiveID *string) {
@@ -26,16 +26,13 @@ func fakeCatalog(t *testing.T, h *harness) (version, archiveID *string) {
 		b, _ := os.ReadFile(pluginTarGz(t, id, v))
 		sum := sha256.Sum256(b)
 		switch r.URL.Path {
-		case "/catalog":
-			fmt.Fprint(w, `{"plugins":[{"id":"temp-share","name":"Temp Share","repo":"o/temp","asset":"^temp-share-([0-9.]+)\\.tar\\.gz$","checksums":"{version}.json"},`+
-				`{"id":"media-player","name":"Media Player","repo":"o/media","asset":"^media-player-([0-9.]+)\\.tar\\.gz$","checksums":"{version}.json"}]}`)
-		case "/repos/o/temp/releases/latest":
+		case "/repos/GenericD00d/temp/releases/latest":
 			fmt.Fprintf(w, `{"tag_name":"v%[2]s","assets":[{"name":"temp-share-%[2]s.tar.gz","browser_download_url":"%[1]s/a"},{"name":"%[2]s.json","browser_download_url":"%[1]s/j"}]}`, srv.URL, v)
 		case "/a":
 			w.Write(b)
 		case "/j":
 			fmt.Fprintf(w, `{"checksum":%q}`, hex.EncodeToString(sum[:]))
-		case "/repos/o/media/releases/latest":
+		case "/repos/GenericD00d/media/releases/latest":
 			fmt.Fprintf(w, `{"tag_name":"v%[2]s","assets":[{"name":"media-player-%[2]s.tar.gz","browser_download_url":"%[1]s/m"},{"name":"%[2]s.json","browser_download_url":"%[1]s/mj"}]}`, srv.URL, v)
 		case "/m", "/mj":
 			mb, _ := os.ReadFile(pluginTarGz(t, "media-player", v))
@@ -49,7 +46,9 @@ func fakeCatalog(t *testing.T, h *harness) (version, archiveID *string) {
 	}))
 	t.Cleanup(srv.Close)
 	h.s.Catalog = plugins.NewCatalogClient("test", "", "")
-	h.s.Catalog.URL, h.s.Catalog.APIBase = srv.URL+"/catalog", srv.URL
+	h.s.Catalog.List = []byte(`{"plugins":[{"id":"temp-share","name":"Temp Share","repo":"GenericD00d/temp","asset":"^temp-share-([0-9.]+)\\.tar\\.gz$","checksums":"{version}.json"},` +
+		`{"id":"media-player","name":"Media Player","repo":"GenericD00d/media","asset":"^media-player-([0-9.]+)\\.tar\\.gz$","checksums":"{version}.json"}]}`)
+	h.s.Catalog.APIBase = srv.URL
 	return &v, &id
 }
 
