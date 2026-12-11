@@ -40,7 +40,7 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
 | Anyone with a shell as a `shiver-admins` member, without that member's password | `sudo shiver-server-manager`, which the sudoers rule allows with any arguments and no sudo password | The manager's own PAM login for every command except `version`, `help` and `completion`; hidden `internal-*` commands refuse root; a dropped environment; no start if the manager's files are writable by anyone but root |
 | A server's own process, and anything else running as `sharkord-<id>`, such as a plugin | That server's data folder, which the manager reads and writes as root | The unit's hardening (`packaging/sharkord@.service`); root reads and writes that folder only through `os.Root`, which never follows a link out of it, and unpacks into staging folders the server's user can't write |
 | Browsers reaching the web page | `127.0.0.1:8443`, or an admin domain through Caddy | PAM login and group check, the login throttle, sessions with idle and absolute limits, a Host allow-list, same-origin plus the app's header on every change, a strict CSP, the password again for destructive actions, and fixed commands per action |
-| Downloads: Sharkord, the manager's own packages, the plugins, `plugins.json` | GitHub, over HTTPS | SHA-256 checksums from the same release. These catch a damaged download, not a compromised account; see [Design decisions](#design-decisions-worth-knowing) |
+| Downloads: Sharkord, the manager's own packages, the plugins, `plugins.json` | GitHub, over HTTPS | The manager's packages and the plugins: SHA-256 checksums whose file must carry a signature from the Shiver minisign key compiled in (`internal/signing`). Sharkord: checksums from its own release, which catch a damaged download, not a compromised account. `plugins.json`: HTTPS only |
 | Archives an admin restores or imports, and plugin archives | Files the admin names | Plain files and folders only, relative paths, size caps, `O_EXCL` |
 | A folder imported from another install | `import` | Walked with `Lstat`; links, device files and pipes refused |
 | Anyone on the internet | Caddy on 443, and each server's voice ports | Caddy's TLS, and firewall rules for each server's own ports only |
@@ -63,7 +63,7 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
 - **An admin with their own password.** Members of `shiver-admins` administer the machine by
   design: they can delete servers, restore backups and read owner tokens.
 - **Sharkord's own vulnerabilities.** Report those to Sharkord, unless the manager makes one worse.
-- **The packages being unsigned.** Known, and planned; see below.
+- **The `.deb` and `.rpm` files being unsigned.** Known: the signed `SHA256SUMS` vouches for them.
 
 ## Design decisions worth knowing
 
@@ -85,10 +85,11 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
   stay root's until their contents are in place, and a plugin is swapped in with the server stopped.
 - **The manager writes Sharkord's database only to switch plugins on**, and does it as the server's
   own user, through `internal-enable-plugins`.
-- **Downloads are checked against checksums published in the same release.** That proves a
-  download is intact, not who made it: someone who controlled the GitHub account could publish a
-  matching pair. Signing releases with a key that never leaves the owner's hands is planned; see
-  [docs/decisions.md](docs/decisions.md#open-items).
+- **Downloads are checked against checksums signed with the Shiver key.** The checksums prove a
+  download is intact; the signature proves who made it, so someone who controlled the GitHub
+  account still couldn't publish a release installed managers accept. The key is the one Shiver's
+  desktop updater checks, signed with on the owner's machine, never in CI
+  ([RELEASING.md](RELEASING.md#keys)).
 
 ## Review history
 

@@ -15,19 +15,23 @@ Installed managers find it through self-update.
 
 ## Keys
 
-**There is no release signing key yet.** The `.deb` and `.rpm` packages aren't signed, which is why
-openSUSE needs `--allow-unsigned-rpm`, and self-update checks a package only against the
-`SHA256SUMS` published in the same release. That proves the download is intact, not who made it.
+**One minisign key signs every Shiver release**: the desktop update key in Shiver's
+[RELEASING.md](https://github.com/GenericD00d/Shiver/blob/main/RELEASING.md#keys), made and kept on
+the owner's machine with two backups. Its public half is compiled into the manager as
+`signing.PublicKey` (key id `1F229AF049A15B10`), and the manager refuses any download whose
+checksum file doesn't carry a signature from it:
 
-Signing is planned (see [docs/decisions.md](docs/decisions.md#open-items)):
+| What the manager downloads | Checksum file | Signature |
+| --- | --- | --- |
+| Its own packages (self-update) | `SHA256SUMS` | `SHA256SUMS.minisig` |
+| A Shiver plugin from `plugins.json` | its `checksums` file, such as `<version>.json` | `<version>.json.minisig` |
+| The companion plugin, from Shiver's releases | `SHA256SUMS.txt` | `SHA256SUMS.txt.minisig` |
 
-- a minisign key pair, made and kept on the owner's machine;
-- its public key compiled into the manager;
-- each release's `SHA256SUMS` signed into `SHA256SUMS.minisig`, by a job that only a protected
-  `release` environment with a required reviewer can run.
+The `.deb` and `.rpm` packages themselves aren't signed, which is why openSUSE needs
+`--allow-unsigned-rpm`; the signed `SHA256SUMS` is what vouches for them.
 
-Until then, the only secret involved is the optional **self-update token**: a GitHub token, stored
-by the manager, for reading a private repository's releases.
+The other secret is the optional **self-update token**: a GitHub token, stored by the manager, for
+reading a private repository's releases.
 
 ## Building
 
@@ -50,8 +54,25 @@ system. The same commands work by hand.
 ## Signing and publishing
 
 The publish job collects both architectures' packages, writes `SHA256SUMS` over them, and creates
-the GitHub release with `gh release create`, its notes taken from CHANGELOG.md. Nothing is signed
-yet (see [Keys](#keys)).
+a **draft** GitHub release, its notes taken from CHANGELOG.md. Signing happens on the owner's
+machine, never in CI, so a stolen GitHub token can't sign:
+
+```bash
+gh release download v<version> -p SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing   # after downloading the packages, as in Verifying
+# from Shiver's desktop/ folder, with the key as Shiver's RELEASING.md describes:
+bun x tauri signer sign -f /path/to/shiver.key SHA256SUMS   # writes SHA256SUMS.sig
+mv SHA256SUMS.sig SHA256SUMS.minisig
+gh release upload v<version> SHA256SUMS.minisig
+gh release edit v<version> --draft=false
+```
+
+`minisign -S -m SHA256SUMS -x SHA256SUMS.minisig` with the same key does the same; the manager reads
+either file. The plugins and Shiver sign their checksum files the same way (their RELEASING.md).
+
+**Before the first release that checks signatures**, sign the checksum file of the latest release
+of each plugin in `plugins.json` and of Shiver, and upload each signature to its release. Adding an
+asset doesn't change the release. Until then those plugins can't be installed or updated.
 
 ## Verifying a release
 
@@ -68,9 +89,10 @@ the previous release. `test/install-check.sh` does the install, check and remove
 
 ## If a key is lost or leaked
 
-- **The GitHub account or a token that can push tags.** Anyone holding it can publish a release
-  that installed managers will offer, and it will pass the checksum. Revoke the token, delete the
-  release, and say so publicly. This is the gap signing closes.
+- **The GitHub account or a token that can push tags.** Anyone holding it can publish a release,
+  but installed managers refuse it without a signature from the Shiver key. Revoke the token and
+  remove the release.
 - **The self-update token.** Revoke it on GitHub, and save a new one in the manager.
-- **Once there is a signing key**, losing it means no installed manager can accept a release
-  signed by a new one, so it needs two backups, kept apart, as Shiver's RELEASING.md describes.
+- **The signing key.** If it is lost, no installed manager can accept a release signed by a new
+  one; if it leaks, anyone can sign. Either way the fix is a manager release with a new
+  `signing.PublicKey`, which admins install by hand. Shiver's RELEASING.md covers the backups.

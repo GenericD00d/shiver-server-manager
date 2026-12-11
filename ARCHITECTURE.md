@@ -77,7 +77,8 @@ scripts/                     check.sh, check-docs.py
 | `internal/luks` | Each encrypted server's container: a LUKS2 file holding ext4, mounted on its data folder. Keys are 64 random bytes and reach cryptsetup on stdin |
 | `internal/backup` | The one archive format, for backups and exports alike: tar, compressed with zstd, encrypted with age. Backups go to the vault's public key, exports to a passphrase |
 | `internal/plugins` | Fetching, checking and unpacking plugins: the companion plugin from Shiver's releases (`shiver.go`), the others from `plugins.json` (`catalog.go`), and archives (`archive.go`) |
-| `internal/selfupdate` | The manager's own latest release, and its package checked against the release's `SHA256SUMS` |
+| `internal/selfupdate` | The manager's own latest release, and its package checked against the release's signed `SHA256SUMS` |
+| `internal/signing` | Minisign signatures on release checksum files, checked against the Shiver key compiled in (`PublicKey`) |
 | `internal/osuser` | OS accounts: the admins group and each server's system user |
 | `internal/run` | The one way to run external programs: an argument list, a timeout, a fixed environment, a log line per command, secrets redacted. `fake.go` stands in for tests |
 | `internal/sysenv` | Process setup before anything else runs: keeps the few variables needed, drops the rest, sets umask 077, and checks the manager is running safely as root |

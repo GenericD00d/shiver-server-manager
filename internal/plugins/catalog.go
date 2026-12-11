@@ -16,6 +16,7 @@ import (
 
 	"github.com/GenericD00d/shiver-server-manager/internal/fsutil"
 	"github.com/GenericD00d/shiver-server-manager/internal/httpx"
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
 )
 
 // CatalogURL is plugins.json at the top of the manager's own repository:
@@ -92,6 +93,7 @@ type CatalogRelease struct {
 	AssetURL  string    `json:"assetURL"`
 	SumsName  string    `json:"sumsName"`
 	SumsURL   string    `json:"sumsURL"`
+	SigURL    string    `json:"sigURL"`
 	FetchedAt time.Time `json:"fetchedAt"`
 }
 
@@ -245,8 +247,11 @@ func (c *CatalogClient) Latest(ctx context.Context, e CatalogEntry) (CatalogRele
 	}
 	r.SumsName = strings.ReplaceAll(e.Checksums, "{version}", r.Version)
 	for _, a := range raw.Assets {
-		if a.Name == r.SumsName {
+		switch a.Name {
+		case r.SumsName:
 			r.SumsURL = a.URL
+		case signing.SigName(r.SumsName):
+			r.SigURL = a.URL
 		}
 	}
 	if r.SumsURL == "" {
@@ -286,6 +291,16 @@ func (c *CatalogClient) Download(ctx context.Context, r CatalogRelease, file str
 	sums, _, err := c.get(ctx, r.SumsURL, "", 1<<20)
 	if err != nil {
 		return fmt.Errorf("download %s: %w", r.SumsName, err)
+	}
+	if r.SigURL == "" {
+		return fmt.Errorf("%s isn't signed: the release has no %s", r.AssetName, signing.SigName(r.SumsName))
+	}
+	sig, _, err := c.get(ctx, r.SigURL, "", signing.MaxSig)
+	if err != nil {
+		return fmt.Errorf("download %s: %w", signing.SigName(r.SumsName), err)
+	}
+	if err := signing.Check(sums, sig); err != nil {
+		return fmt.Errorf("%s: %w", r.SumsName, err)
 	}
 	want, err := checksumIn(sums, r.SumsName, r.AssetName)
 	if err != nil {
