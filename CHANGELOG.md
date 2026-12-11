@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- The manager checks that a release was signed with the Shiver key before it installs it: its own
+  updates, Shiver plugins and the companion plugin. A release published by anyone else, even from
+  the project's own GitHub account, is refused.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed

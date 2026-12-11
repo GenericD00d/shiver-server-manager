@@ -79,4 +79,6 @@ jobs:
           sha256sum *.deb *.rpm > SHA256SUMS
           cat SHA256SUMS
           notes=$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0 ~ "^## " {p = index($0, v) == 1; next} p' ../CHANGELOG.md)
-          gh release create "$GITHUB_REF_NAME" *.deb *.rpm SHA256SUMS --title "$GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
+          # a draft: installed managers refuse it until the owner adds SHA256SUMS.minisig and publishes
+          # it (RELEASING.md, Signing and publishing)
+          gh release create "$GITHUB_REF_NAME" *.deb *.rpm SHA256SUMS --draft --title "$GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
