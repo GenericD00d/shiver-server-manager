@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- Built with Go 1.27.5 and golang.org/x/net 0.64.0, which fix excessive CPU use in HTTP/2 when a
+  peer sends many trailers ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)). The web page
+  serves HTTP/2.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed
