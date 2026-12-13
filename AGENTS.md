@@ -69,7 +69,8 @@ SECURITY.md explains why each one matters.
 |---|---|---|
 | Every command logs in when started through sudo, before it runs. The exceptions are `version`, `help`, `completion` and the `internal-*` commands, which need no root, and the menu and `web serve`, which log in their own way | `PersistentPreRunE`, `noRootNeeded` and `noLogin` in `internal/cli/cli.go`, `login` in `internal/cli/session.go` | `TestEveryCommandLogsIn`, `TestNonLinuxOrNonRootRefused`, the e2e login tests |
 | Hidden `internal-*` commands refuse root, because the sudoers rule allows any arguments | `refuseRoot` in `internal/cli/cli.go` | `TestInternalCommandsRefuseRoot` |
-| The environment is dropped and `PATH` fixed before anything runs, and the manager refuses to start if its own files are writable by anyone but root | `internal/sysenv/` | Review |
+| The environment is dropped and `PATH` fixed before anything runs, and the manager refuses to start if its own files are writable by anyone but root | `internal/sysenv/` | `TestSetupReplacesTheEnvironment`, `TestCheckPathsRefusesWritableOrForeign`, `TestRootOnlyFilesSitUnderGuardedFolders` |
+| State and secret files are written atomically with an exact mode, never through a link | `internal/fsutil/atomic.go` | `internal/fsutil/atomic_test.go` |
 | External programs run only through `internal/run`: an argument list, never a shell; a timeout; secrets redacted. The exceptions run as another user or stream output, with fixed programs and argument lists: the manager itself as a server's user (`internal/ops/vacuum_linux.go`) or for the web page (`internal/web/jobs.go`, `internal/web/server.go`), Sharkord's first start (`internal/sharkord/firststart_linux.go`) and `journalctl -f` (`internal/cli/cmd_instance.go`) | `internal/run/run.go` | `internal/run/run_test.go`, `TestNoOtherFileImportsOSExec` |
 | Docker container names are checked by Docker's own rule, and passed after `--` | `validate.DockerName`, `internal/ops/import.go` | `TestDockerName` |
 | Secrets never go in a command's arguments, where other users can read them from `/proc`. They go on stdin | `internal/luks/`, `internal/run/` | `internal/luks/luks_test.go` |
@@ -78,7 +79,7 @@ SECURITY.md explains why each one matters.
 | Archives may hold only plain files and folders, with relative paths, under size caps | `internal/backup/archive.go`, `internal/plugins/archive.go` | `internal/backup/backup_test.go`, `internal/plugins/archive_test.go` |
 | The web page refuses unknown Host headers, demands same-origin and its own header for changes, and never says why a login failed | `internal/web/server.go` | `TestRequestGuards`, `TestLogin` |
 | The browser never sends a command line: each web action maps to a fixed command with validated inputs | `internal/web/actions.go` | `TestActionsBuildFixedCommands`, `TestEveryWebActionIsARealCommand` |
-| Downloads are checked against the checksums their release publishes | `internal/sharkord/releases.go`, `internal/selfupdate/`, `internal/plugins/catalog.go` | Their tests |
+| Downloads are checked against the checksums their release publishes, and a tested Sharkord version against the checksums it was tested with. The manager's own and the plugins' checksum files must be signed with the Shiver key | `internal/sharkord/releases.go`, `internal/sharkord/tested.go`, `internal/selfupdate/`, `internal/plugins/`, `internal/signing/` | Their tests, `TestInstallChecksTestedChecksum`, `internal/signing/signing_test.go` |
 
 ## Conventions
 
@@ -103,8 +104,9 @@ SECURITY.md explains why each one matters.
   `TestEveryWebActionIsARealCommand` checks it is a real command.
 - **A new file or setting on the system**: add it to "What the manager changes on the system" in
   `docs/admin-guide.md`.
-- **A Sharkord version checked by hand, or one whose facts change**: `internal/sharkord/tested.go`
-  and `docs/tested-versions.md`.
+- **A Sharkord version checked by hand, or one whose facts change**: `internal/sharkord/tested.go`,
+  with each Linux build's SHA-256 from its `release.json`, checked against the downloaded file, and
+  `docs/tested-versions.md`.
 - **Root touching a server's data folder**: follow the data-folder rule above, and add a test that
   plants a link.
 - **`plugins.json`, or a plugin's release names**: change both sides in the same release.

@@ -12,6 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
+	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
 )
 
 // The plugins.json built into the binary must load.
@@ -59,8 +62,11 @@ const testList = `{"plugins":[
 // fakeGitHub serves two plugins' releases: one with a
 // <version>.json checksum, one with SHA256SUMS.txt.
 func fakeGitHub(t *testing.T, catalogStatus *int, archive []byte) *httptest.Server {
+	testutil.UseTestSigningKey(t)
 	sum := sha256.Sum256(archive)
 	hexSum := hex.EncodeToString(sum[:])
+	versionJSON := fmt.Sprintf(`{"version":"0.0.5","checksum":%q,"sdkVersion":2}`, hexSum)
+	sums := fmt.Sprintf("%s *shiver-plugin-0.3.2.zip\n", hexSum)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -72,15 +78,19 @@ func fakeGitHub(t *testing.T, catalogStatus *int, archive []byte) *httptest.Serv
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				t.Errorf("no token: %q", r.Header.Get("Authorization"))
 			}
-			fmt.Fprintf(w, `{"tag_name":"v0.0.5","assets":[{"name":"temp-share-0.0.5.tar.gz","browser_download_url":"%[1]s/a"},{"name":"0.0.5.json","browser_download_url":"%[1]s/j"}]}`, srv.URL)
+			fmt.Fprintf(w, `{"tag_name":"v0.0.5","assets":[{"name":"temp-share-0.0.5.tar.gz","browser_download_url":"%[1]s/a"},{"name":"0.0.5.json","browser_download_url":"%[1]s/j"},{"name":"0.0.5.json.minisig","browser_download_url":"%[1]s/js"}]}`, srv.URL)
 		case "/repos/GenericD00d/shiver/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":"shiver-plugin-0.3.2.zip","browser_download_url":"%[1]s/a"},{"name":"SHA256SUMS.txt","browser_download_url":"%[1]s/s"}]}`, srv.URL)
+			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":"shiver-plugin-0.3.2.zip","browser_download_url":"%[1]s/a"},{"name":"SHA256SUMS.txt","browser_download_url":"%[1]s/s"},{"name":"SHA256SUMS.txt.minisig","browser_download_url":"%[1]s/ss"}]}`, srv.URL)
 		case "/a":
 			w.Write(archive)
 		case "/j":
-			fmt.Fprintf(w, `{"version":"0.0.5","checksum":%q,"sdkVersion":2}`, hexSum)
+			fmt.Fprint(w, versionJSON)
+		case "/js":
+			fmt.Fprint(w, testutil.Minisign([]byte(versionJSON)))
 		case "/s":
-			fmt.Fprintf(w, "%s *shiver-plugin-0.3.2.zip\n", hexSum)
+			fmt.Fprint(w, sums)
+		case "/ss":
+			fmt.Fprint(w, testutil.Minisign([]byte(sums)))
 		default:
 			http.NotFound(w, r)
 		}
@@ -125,6 +135,21 @@ func TestCatalogClient(t *testing.T) {
 		}
 		if b, _ := os.ReadFile(file); string(b) != string(archive) {
 			t.Fatalf("%s: %q", id, b)
+		}
+
+		// unsigned, then signed but not with the Shiver key: refused, nothing written
+		unsigned, refused := rel, filepath.Join(t.TempDir(), "y")
+		unsigned.SigURL = ""
+		if err := c.Download(ctx, unsigned, refused); err == nil || !strings.Contains(err.Error(), "isn't signed") {
+			t.Fatalf("%s: %v", id, err)
+		}
+		signing.Key = signing.PublicKey
+		if err := c.Download(ctx, rel, refused); err == nil || !strings.Contains(err.Error(), "not the Shiver key") {
+			t.Fatalf("%s: %v", id, err)
+		}
+		testutil.UseTestSigningKey(t)
+		if _, err := os.Stat(refused); err == nil {
+			t.Fatalf("%s: a refused download was written", id)
 		}
 	}
 

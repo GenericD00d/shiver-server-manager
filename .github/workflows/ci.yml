@@ -137,7 +137,7 @@ jobs:
       # The Shiver tests install the real plugin, which needs GitHub's API for the latest release.
       # Unauthenticated calls are limited per address and runners share addresses, so the lookup
       # often got 403. This looks it up with CI's token and seeds the manager's one-hour cache;
-      # the zip is still checked against the release's SHA256SUMS.txt.
+      # the zip is still checked against the release's SHA256SUMS.txt and its signature.
       - name: The latest Shiver release, looked up with CI's token
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,6 +146,7 @@ jobs:
           zipName: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].name),
           zipURL: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].browser_download_url),
           sumsURL: ([.assets[] | select(.name == "SHA256SUMS.txt")][0].browser_download_url),
+          sigURL: ([.assets[] | select(.name == "SHA256SUMS.txt.minisig")][0].browser_download_url),
           fetchedAt: (now | todate)}' > shiver-release.json
           sudo install -D -m 600 shiver-release.json /var/lib/shiver-server-manager/cache/shiver-release.json
       - name: Start Pebble (Let's Encrypt's test server)
@@ -273,7 +274,7 @@ jobs:
       # The Shiver tests install the real plugin, which needs GitHub's API for the latest release.
       # Unauthenticated calls are limited per address and runners share addresses, so the lookup
       # often got 403. This looks it up with CI's token and seeds the manager's one-hour cache;
-      # the zip is still checked against the release's SHA256SUMS.txt.
+      # the zip is still checked against the release's SHA256SUMS.txt and its signature.
       - name: The latest Shiver release, looked up with CI's token
         env:
           GH_TOKEN: ${{ github.token }}
@@ -282,6 +283,7 @@ jobs:
           zipName: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].name),
           zipURL: ([.assets[] | select(.name | startswith("shiver-plugin-") and endswith(".zip"))][0].browser_download_url),
           sumsURL: ([.assets[] | select(.name == "SHA256SUMS.txt")][0].browser_download_url),
+          sigURL: ([.assets[] | select(.name == "SHA256SUMS.txt.minisig")][0].browser_download_url),
           fetchedAt: (now | todate)}' > vm/shiver-release.json
       - name: End-to-end tests in the VM
         run: bash test/vm/run.sh ${{ matrix.system }} vm
