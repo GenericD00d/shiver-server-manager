@@ -236,6 +236,8 @@ the GitHub account or a release token could publish a release installed managers
 **Consequences:** the first release that checks needs the latest plugin and Shiver releases signed
 first (RELEASING.md). A lost or leaked key is replaced only by a manager release admins install by
 hand. `.deb` and `.rpm` packages stay unsigned; the signed `SHA256SUMS` covers them.
+A release cached (for an hour) by a manager from before this change has no signature address, so
+it is looked up again instead of refused as unsigned.
 
 ## Open items
 

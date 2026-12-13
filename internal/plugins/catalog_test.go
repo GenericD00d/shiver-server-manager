@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GenericD00d/shiver-server-manager/internal/signing"
 	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
@@ -184,5 +186,26 @@ func TestCatalogDownloadChecksMismatch(t *testing.T) {
 	}
 	if _, err := checksumIn([]byte(strings.Repeat("0", 64)+" *other\n"), "SHA256SUMS.txt", "a"); err == nil {
 		t.Fatal("accepted another file's line")
+	}
+}
+
+// A release cached by a manager from before signatures has no sigURL. Reading
+// it would refuse the plugin as unsigned until the cache expired, so it is
+// looked up again.
+func TestCacheFromBeforeSignaturesIsRefetched(t *testing.T) {
+	status := 200
+	srv := fakeGitHub(t, &status, []byte("the plugin"))
+	c := testCatalogClient(t, srv)
+	old, _ := json.Marshal(catalogCache{Releases: map[string]CatalogRelease{
+		"temp-share": {Tag: "v0.0.5", Version: "0.0.5", AssetURL: srv.URL + "/a", SumsURL: srv.URL + "/j", FetchedAt: time.Now()},
+	}})
+	os.WriteFile(c.CacheFile, old, 0o600)
+	cat, err := c.Catalog(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := cat.Find("temp-share")
+	if r, err := c.Latest(context.Background(), e); err != nil || r.SigURL == "" {
+		t.Fatalf("still the unsigned cache: %+v %v", r, err)
 	}
 }
