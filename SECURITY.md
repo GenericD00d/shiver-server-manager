@@ -41,7 +41,7 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
 | A server's own process, and anything else running as `sharkord-<id>`, such as a plugin | That server's data folder, which the manager reads and writes as root | The unit's hardening (`packaging/sharkord@.service`); root reads and writes that folder only through `os.Root`, which never follows a link out of it, and unpacks into staging folders the server's user can't write |
 | Browsers reaching the web page | `127.0.0.1:8443`, or an admin domain through Caddy | PAM login and group check, the login throttle, sessions with idle and absolute limits, a Host allow-list, same-origin plus the app's header on every change, a strict CSP, the password again for destructive actions, and fixed commands per action |
 | Downloads: Sharkord, the manager's own packages, the plugins (from `GenericD00d/` repositories named in `plugins.json`, which is built into each release) | GitHub, over HTTPS | SHA-256 checksums from the same release. These catch a damaged download, not a compromised account; see [Design decisions](#design-decisions-worth-knowing) |
-| Archives an admin restores or imports, and plugin archives | Files the admin names | Plain files and folders only, relative paths, size caps, `O_EXCL` |
+| Archives an admin restores or imports, and plugin archives | Files the admin names | Plain files and folders only, relative paths, size caps (a restore or import: the free space less 1 GiB, or a twentieth of a smaller file system, up to 1 TiB, checked before each file is written), `O_EXCL` |
 | A folder imported from another install | `import` | Walked with `Lstat`; links, device files and pipes refused |
 | Anyone on the internet | Caddy on 443, and each server's voice ports | Caddy's TLS, and firewall rules for each server's own ports only |
 
@@ -76,6 +76,12 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
 - **A failed login doesn't say why.** The web page gives the same message for a wrong password and
   for a right password on an account outside `shiver-admins`, so it can't confirm passwords for the
   machine's other accounts. Only the throttle says something different.
+- **Login attempts are limited.** An attempt counts from the moment it starts, so attempts waiting on
+  PAM count too, and the counts are locked across the CLI and the web page. The terminal pauses a
+  username for 5 minutes after 5 attempts in 15 minutes. The web page counts by client address
+  (the rightmost `X-Forwarded-For` entry from Caddy; an IPv6 /64) and username, with the same
+  limits, and by address alone, at 20; it runs at most 4 password checks at once. Web and terminal
+  counts are apart, so the web page can't pause an admin's terminal login.
 - **Each server is isolated** by its own system user and the unit's hardening: `NoNewPrivileges`,
   `ProtectSystem=strict` with only its data folder writable, `ProtectHome`, `PrivateTmp`,
   `PrivateDevices`, an empty capability set, and restricted address families and namespaces.

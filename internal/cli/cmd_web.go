@@ -56,13 +56,12 @@ func (a *App) webCmd() *cobra.Command {
 				hosts = append(hosts, st.Settings.WebDomain)
 			}
 			srv := &web.Server{
-				Version:  a.Version,
-				Sessions: web.NewSessions(),
-				Jobs:     web.NewJobs(web.ExecRunner(self)),
-				Read:     web.ExecReader(self),
-				Login: func(user string, p auth.Prompter) error {
-					return (&auth.Login{Auth: auth.PAM{Service: paths.PAMService}, Throttle: &auth.Throttle{Path: paths.LoginsFile}}).Run(user, p)
-				},
+				Version:    a.Version,
+				Sessions:   web.NewSessions(),
+				Jobs:       web.NewJobs(web.ExecRunner(self)),
+				Read:       web.ExecReader(self),
+				Auth:       auth.PAM{Service: paths.PAMService},
+				Throttle:   &auth.Throttle{Path: paths.LoginsFile},
 				LogFile:    paths.LogFile,
 				UploadsDir: paths.UploadsDir,
 				Hosts:      hosts,

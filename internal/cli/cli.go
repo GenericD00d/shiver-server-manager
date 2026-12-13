@@ -123,9 +123,30 @@ func exitCode(err error) int {
 	return ExitError
 }
 
-// noRootNeeded lists commands that work as any user and on any OS. The
-// internal ones go further and refuse root: see refuseRoot.
-var noRootNeeded = map[string]bool{"version": true, "help": true, "completion": true, "internal-vacuum": true, "internal-enable-plugins": true, "internal-set-token": true}
+// noRootNeeded lists commands, by their path below the root, that work as
+// any user and on any OS: nothing they do needs root. The internal ones go
+// further and refuse root: see refuseRoot. Cobra's completion commands are
+// matched by prefix.
+var noRootNeeded = map[string]bool{"version": true, "help": true, "__complete": true, "__completeNoDesc": true,
+	"internal-vacuum": true, "internal-enable-plugins": true, "internal-set-token": true}
+
+// noLogin lists the commands that need root but don't log in first: the menu,
+// which has its own login screen, and the web page's server, which refuses
+// sudo and logs each browser in itself. Every other command logs in before
+// it runs.
+var noLogin = map[string]bool{"": true, "web serve": true}
+
+// cmdPath is cmd's path below the root: "instance list", or "" for the root.
+func cmdPath(cmd *cobra.Command) string {
+	return strings.TrimPrefix(strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()), " ")
+}
+
+func rootNeeded(cmd *cobra.Command) bool {
+	p := cmdPath(cmd)
+	return !noRootNeeded[p] && p != "completion" && !strings.HasPrefix(p, "completion ")
+}
+
+func loginNeeded(cmd *cobra.Command) bool { return rootNeeded(cmd) && !noLogin[cmdPath(cmd)] }
 
 // isRoot is sysenv.IsRoot, swappable in tests.
 var isRoot = sysenv.IsRoot
@@ -150,7 +171,7 @@ func (a *App) newRoot() *cobra.Command {
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			if noRootNeeded[cmd.Name()] {
+			if !rootNeeded(cmd) {
 				return nil
 			}
 			if runtime.GOOS != "linux" {
@@ -169,7 +190,10 @@ func (a *App) newRoot() *cobra.Command {
 			exec := &run.Exec{Log: a.log.Line}
 			a.runner = exec
 			a.term = newTermIO(a, exec)
-			return nil
+			if !loginNeeded(cmd) {
+				return nil
+			}
+			return a.login() // once per run: commands run from the menu already have a session
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.runMenu()
