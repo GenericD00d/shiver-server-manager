@@ -140,6 +140,54 @@ runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@
 the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
 only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
 
+## 2026-12-10: Count login attempts before PAM, and the web page's apart from the terminal's
+
+**Why:** a review found the pause could be outrun. Attempts were counted only after PAM failed, the
+web page built a new throttle for each request, and nothing locked the counts file between the CLI
+and the web page. With the page on a domain, guesses in parallel got far more than 5 tries, and
+failures on the page could keep an admin's terminal login paused.
+
+**What:** an attempt counts when it starts, under a mutex and a flock on the counts file; a success
+clears the username's count. The web page shares one throttle and runs at most 4 password checks at
+once (a 429 past that). At the owner's choice, web attempts are counted by client address and
+username, and by address alone at 20, apart from the terminal's per-username count. The address is
+the rightmost `X-Forwarded-For` entry when the request comes from Caddy on loopback; an IPv6 client
+counts by its /64. A success forgets only its own attempt from the per-address count, so logging in
+neither adds up nor wipes other failures. Every save drops expired entries, and the file keeps at
+most 10,000 keys.
+
+**Tested by:** `TestThrottleHoldsUnderParallelAttempts` (failed before the change: all 50 parallel
+attempts reached PAM), `TestParallelLoginsShareTheThrottle`, `TestLoginsAtOnceAreCapped`,
+`TestWebFailuresDontPauseTheTerminal`, `TestClientLimitSpansUsernames`,
+`TestSuccessForgetsOnlyItsOwnClientAttempt`, `TestStaleKeysArePruned`, `TestKeysAreCapped`,
+`TestClientAddr`.
+
+## 2026-12-10: Log in once, before any command runs
+
+**Why:** a review found that, although AGENTS.md said the login was enforced in `PersistentPreRunE`,
+that hook only checked Linux, root and file ownership; each command logged in itself. Every command
+did, but sudoers lets admins run any command as root with no password, so one that forgot would
+have skipped the login. `noRootNeeded` also matched a command's own name, so a future subcommand
+called `version` or `help` would have skipped the root checks.
+
+**What:** `PersistentPreRunE` now logs in for every command, by full path, except `version`, `help`,
+`completion` and `internal-*` (no root needed) and the menu and `web serve` (their own login).
+`login` does nothing once the run has a session, so commands run from the menu don't ask again.
+`TestEveryCommandLogsIn` walks the whole command tree.
+
+## 2026-12-10: Cap what a restore unpacks
+
+**Why:** a review found that restores and imports unpacked with no size limit, although SECURITY.md
+and AGENTS.md said archives were unpacked under size caps. A small archive that decompresses to a
+huge file could fill the disk and stop every server on the machine.
+
+**What:** `backup.Read` refuses an entry whose size would take the total past the lower of 1 TiB and
+the destination's free space less a margin: 1 GiB, or a twentieth of a smaller file system, since
+an encrypted server's container can be 1 GiB in all (the end-to-end import into one failed with a
+flat 1 GiB). The size comes from the tar header, which is all the
+reader will give for that entry, so it's checked before anything is written; the caller removes the
+staging folder. `TestReadStopsAtSizeCap`.
+
 ## 2026-12-10: Name the programs run outside internal/run, and check Docker names
 
 **Why:** a review found six direct `os/exec` calls, though AGENTS.md said every program ran through
