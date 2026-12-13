@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- A Sharkord version on the tested list must match the build the manager was tested with, not just
+  its own release's checksum. Sharkord 0.0.30, 0.0.31 and 0.0.33 are pinned for both Linux builds.
+- The list of Shiver plugins on offer is built into the manager instead of read from GitHub, so it
+  changes only with a manager release, and only plugins from the Shiver repositories are accepted.
+  A new plugin now appears when you update the manager. Reading the list no longer needs a GitHub
+  token.
+- Restoring a backup or importing an export stops, and removes what it unpacked, if the archive
+  would unpack to more than the free space less a margin (1 GiB, or a twentieth of a smaller disk),
+  or more than 1 TiB, so a damaged or hostile archive can't fill the disk.
+- The login pause now holds when many logins arrive at once, and the web page runs at most 4
+  password checks at a time. Failed logins on the web page are counted per address and username,
+  and per address across usernames, apart from the terminal's count, so they no longer pause an
+  admin's terminal login.
+- Built with Go 1.27.5 and golang.org/x/net 0.64.0, which fix excessive CPU use in HTTP/2 when a
+  peer sends many trailers ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)). The web page
+  serves HTTP/2.
+
 ## 0.3.5 (2026-12-04)
 
 ### Fixed

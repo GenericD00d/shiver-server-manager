@@ -1,6 +1,6 @@
 # Tested versions
 
-Updated with each release. The manager offers every published Sharkord release; these are the ones checked. "CI" means the automated tests ran there on every change; "manual" means it was checked by hand for the release.
+Updated with each release. The manager offers every published Sharkord release; these are the ones checked. The manager pins each checked version's Linux builds by SHA-256 (`internal/sharkord/tested.go`) and refuses one that has changed since. "CI" means the automated tests ran there on every change; "manual" means it was checked by hand for the release.
 
 | Manager | Sharkord | Plugin SDK | Shiver plugin | Caddy | Systems |
 | --- | --- | --- | --- | --- | --- |

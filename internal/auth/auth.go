@@ -33,7 +33,7 @@ var (
 	ErrNotAdmin = errors.New("this account isn't in the " + paths.AdminGroup + " group, so it can't use the manager")
 )
 
-// ThrottledError means too many recent failures for this username.
+// ThrottledError means too many recent failures for this username or client.
 type ThrottledError struct{ Until time.Time }
 
 func (e *ThrottledError) Error() string {
@@ -47,6 +47,11 @@ const IdleTimeout = 10 * time.Minute
 type Login struct {
 	Auth     Authenticator
 	Throttle *Throttle
+	// Client is the web client's address, or empty for the terminal. Web
+	// attempts are counted per client and username, apart from the terminal's
+	// per-username count, so failures on the web page can't pause an admin's
+	// terminal login.
+	Client string
 	// IsAdmin defaults to the real group check.
 	IsAdmin func(username string) (bool, error)
 }
@@ -58,19 +63,19 @@ func (l *Login) Run(username string, p Prompter) error {
 	if err := validate.Username(username); err != nil {
 		return fmt.Errorf("%w: %v", ErrBadLogin, err)
 	}
+	keys := l.keys(username)
+	var at time.Time
 	if l.Throttle != nil {
-		if err := l.Throttle.Check(username); err != nil {
+		var err error
+		if at, err = l.Throttle.Begin(keys...); err != nil {
 			return err
 		}
 	}
 	if err := l.Auth.Authenticate(username, p); err != nil {
-		if l.Throttle != nil {
-			l.Throttle.Fail(username)
-		}
 		return err
 	}
 	if l.Throttle != nil {
-		l.Throttle.Succeed(username)
+		l.Throttle.Succeed(at, keys...)
 	}
 	isAdmin := l.IsAdmin
 	if isAdmin == nil {
@@ -84,6 +89,17 @@ func (l *Login) Run(username string, p Prompter) error {
 		return ErrNotAdmin
 	}
 	return nil
+}
+
+// keys are the counts an attempt goes against.
+func (l *Login) keys(username string) []Key {
+	if l.Client == "" {
+		return []Key{{Name: username, Max: MaxFailures}}
+	}
+	return []Key{
+		{Name: "web " + l.Client + " " + username, Max: MaxFailures},
+		{Name: "web " + l.Client, Max: MaxClientFailures, Shared: true},
+	}
 }
 
 // IsAdmin reports whether username is in the admins group, including as its

@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 func execute(args ...string) (code int, stdout, stderr string) {
@@ -74,5 +76,50 @@ func TestNonLinuxOrNonRootRefused(t *testing.T) {
 	}
 	if runtime.GOOS != "linux" && !strings.Contains(errOut, "only runs on Linux") {
 		t.Fatalf("stderr %q", errOut)
+	}
+}
+
+// Every command logs in before it runs, except the few named here, so a new
+// command can't forget to. AGENTS.md names the same ones.
+func TestEveryCommandLogsIn(t *testing.T) {
+	exempt := map[string]string{
+		"version": "no root", "help": "no root", "completion": "no root",
+		"internal-vacuum": "no root", "internal-enable-plugins": "no root", "internal-set-token": "no root",
+		"": "own login", "web serve": "own login",
+	}
+	root := (&App{}).newRoot()
+	root.InitDefaultHelpCmd()
+	root.InitDefaultCompletionCmd()
+	seen := map[string]bool{}
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		p := cmdPath(c)
+		seen[p] = true
+		want, ok := exempt[p]
+		if strings.HasPrefix(p, "completion ") {
+			want, ok = "no root", true
+		}
+		switch {
+		case !ok && !loginNeeded(c):
+			t.Errorf("%q skips the login", p)
+		case ok && want == "no root" && rootNeeded(c):
+			t.Errorf("%q should run without root", p)
+		case ok && want == "own login" && (!rootNeeded(c) || loginNeeded(c)):
+			t.Errorf("%q should need root and log in its own way", p)
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(root)
+	for p := range exempt {
+		if !seen[p] {
+			t.Errorf("exempt command %q doesn't exist", p)
+		}
+	}
+	for p := range noRootNeeded {
+		if !seen[p] && !strings.HasPrefix(p, "__complete") {
+			t.Errorf("noRootNeeded names %q, which doesn't exist", p)
+		}
 	}
 }

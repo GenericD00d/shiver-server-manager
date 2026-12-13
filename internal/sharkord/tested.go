@@ -14,17 +14,31 @@ type TestedVersion struct {
 	Version    string
 	PluginSDK  int
 	DBSwitches bool // the manager may switch plugins on in the database
+	// SHA256 is each Linux build's checksum when it was checked, by asset
+	// name. Install refuses a tested version whose release now differs.
+	SHA256 map[string]string
 }
 
 // Tested lists the versions whose facts were checked by hand, oldest first.
 // It doesn't limit what the manager offers: that is every published Sharkord
 // release (Client.Releases). A version newer than the list gets the newest
 // entry's facts (FactsFor), so add one when a fact changes, or to mark a
-// version as checked. Recheck the facts in "Prototype first" when you do.
+// version as checked. Recheck the facts in "Prototype first" when you do,
+// and take each build's SHA-256 from the release's release.json after
+// checking it against the downloaded file.
 var Tested = []TestedVersion{
-	{Version: "0.0.30", PluginSDK: 2, DBSwitches: true},
-	{Version: "0.0.31", PluginSDK: 2, DBSwitches: true},
-	{Version: "0.0.33", PluginSDK: 2, DBSwitches: true},
+	{Version: "0.0.30", PluginSDK: 2, DBSwitches: true, SHA256: map[string]string{
+		"sharkord-linux-x64":   "592be523368445259269fbd23e112ffbc8179443d038b89b90e92dae94f0ab64",
+		"sharkord-linux-arm64": "0bed113d121a2ff862f3d46349328ee6079bb27498f5ff835919513bb542325a",
+	}},
+	{Version: "0.0.31", PluginSDK: 2, DBSwitches: true, SHA256: map[string]string{
+		"sharkord-linux-x64":   "9760f45cfee0a316835bd2764643ecf5b5f1e707f04f436283c996b78ea69762",
+		"sharkord-linux-arm64": "769cbe6e103aaf2bf92b7fda37fd2826363ac3771b1a029bb456410aa3275e22",
+	}},
+	{Version: "0.0.33", PluginSDK: 2, DBSwitches: true, SHA256: map[string]string{
+		"sharkord-linux-x64":   "858ec4173babc99fe9bc669c9812f3aafd66936a1d95d6791b5f61ef03f2e7b2",
+		"sharkord-linux-arm64": "fc58fd4128d58adca6160e14051bbc697d8c104138e454c64fdc26ccc7d0369d",
+	}},
 }
 
 // LatestTested is the newest version on the list.
@@ -47,6 +61,7 @@ func FactsFor(v string) TestedVersion {
 		}
 	}
 	facts.Version = strings.TrimPrefix(v, "v")
+	facts.SHA256 = nil // another version's builds
 	return facts
 }
 
