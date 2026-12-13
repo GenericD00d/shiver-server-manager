@@ -30,6 +30,8 @@ checksum file doesn't carry a signature from it:
 The `.deb` and `.rpm` packages themselves aren't signed, which is why openSUSE needs
 `--allow-unsigned-rpm`; the signed `SHA256SUMS` is what vouches for them.
 
+Where it is on the owner's machine is in `KEYS.local.md`, which is git-ignored: a map with no key material, kept only in the owner's checkout.
+
 The other secret is the optional **self-update token**: a GitHub token, stored by the manager, for
 reading a private repository's releases.
 
