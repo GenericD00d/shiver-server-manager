@@ -96,7 +96,7 @@ func (a *App) pluginCmd() *cobra.Command {
 	catalog := &cobra.Command{
 		Use:   "catalog",
 		Short: "List the Shiver plugins on offer, with their latest versions and what each server has",
-		Long:  "The list is plugins.json in the manager's own repository; each plugin comes from its own GitHub releases.",
+		Long:  "The list is built into the manager; each plugin comes from its own GitHub releases.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.withOps(state.Shared, func(s *ops.Sys) error {
