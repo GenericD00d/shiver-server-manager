@@ -76,6 +76,12 @@ enforce each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must
 - **A failed login doesn't say why.** The web page gives the same message for a wrong password and
   for a right password on an account outside `shiver-admins`, so it can't confirm passwords for the
   machine's other accounts. Only the throttle says something different.
+- **Login attempts are limited.** An attempt counts from the moment it starts, so attempts waiting on
+  PAM count too, and the counts are locked across the CLI and the web page. The terminal pauses a
+  username for 5 minutes after 5 attempts in 15 minutes. The web page counts by client address
+  (the rightmost `X-Forwarded-For` entry from Caddy; an IPv6 /64) and username, with the same
+  limits, and by address alone, at 20; it runs at most 4 password checks at once. Web and terminal
+  counts are apart, so the web page can't pause an admin's terminal login.
 - **Each server is isolated** by its own system user and the unit's hardening: `NoNewPrivileges`,
   `ProtectSystem=strict` with only its data folder writable, `ProtectHome`, `PrivateTmp`,
   `PrivateDevices`, an empty capability set, and restricted address families and namespaces.
