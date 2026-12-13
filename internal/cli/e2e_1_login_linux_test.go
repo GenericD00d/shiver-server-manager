@@ -52,6 +52,7 @@ func TestE2ELoginAndVault(t *testing.T) {
 		if err := cmd.Wait(); err != nil {
 			t.Fatalf("setup: %v\nstdout: %s%s\nstderr: %s", err, out.String(), rest, errb.String())
 		}
+		quietTimers(t)
 		for _, d := range setupDirs {
 			fi, err := os.Stat(d.path)
 			if err != nil || fi.Mode().Perm() != d.mode {

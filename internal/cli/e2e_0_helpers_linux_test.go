@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GenericD00d/shiver-server-manager/internal/run"
 )
@@ -86,7 +87,30 @@ func (e *e2e) run(t *testing.T, sudoUser, stdin string, args ...string) (int, st
 	} else if err != nil {
 		t.Fatal(err)
 	}
+	if len(args) > 0 && args[0] == "setup" {
+		quietTimers(t)
+	}
 	return code, out.String(), errb.String()
+}
+
+// quietTimers stops the health and backup timers again, which setup starts
+// (CI stopped them before the tests), and waits out a run they began. The
+// health timer's boot delay has passed by then, so it fires at once and holds
+// the manager's lock while the next tests want it.
+func quietTimers(t *testing.T) {
+	t.Helper()
+	timers := []string{"shiver-server-manager-health.timer", "shiver-server-manager-backup.timer"}
+	if out, err := exec.Command("systemctl", append([]string{"stop"}, timers...)...).CombinedOutput(); err != nil {
+		t.Fatalf("stop the timers: %v: %s", err, out)
+	}
+	for i := 0; i < 240; i++ {
+		// is-active exits 0 while any of them is active (or activating)
+		if exec.Command("systemctl", "is-active", "--quiet", "shiver-server-manager-health.service", "shiver-server-manager-backup.service").Run() != nil {
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	t.Fatal("a health or backup run started by setup didn't finish in 2 minutes")
 }
 
 // expect runs and checks the exit code, returning stdout+stderr.
