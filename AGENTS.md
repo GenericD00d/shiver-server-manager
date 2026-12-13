@@ -16,8 +16,9 @@ before changing anything in [Rules that must not break](#rules-that-must-not-bre
 The four Shiver repos, and the contracts between them, are in
 [docs/standards.md](docs/standards.md#the-shiver-family). This repo's side of them:
 
-- `plugins.json` names each Shiver plugin's repo, release asset pattern and checksum file. The
-  plugins' release names have to match it.
+- `plugins.json` names each Shiver plugin's repo, release asset pattern and checksum file. It's
+  built into the binary (`plugins.go`), so it changes only with a release, and `Catalog.Check` takes
+  only `GenericD00d/` repos. The plugins' release names have to match it.
 - `internal/plugins/shiver.go` installs the companion plugin from Shiver's releases
   (`shiver-plugin-<version>.zip` and `SHA256SUMS.txt`).
 - The manager offers every published Sharkord release (`Client.Offered` in

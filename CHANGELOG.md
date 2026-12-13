@@ -4,6 +4,10 @@
 
 ### Security
 
+- The list of Shiver plugins on offer is built into the manager instead of read from GitHub, so it
+  changes only with a manager release, and only plugins from the Shiver repositories are accepted.
+  A new plugin now appears when you update the manager. Reading the list no longer needs a GitHub
+  token.
 - Restoring a backup or importing an export stops, and removes what it unpacked, if the archive
   would unpack to more than the free space less a margin (1 GiB, or a twentieth of a smaller disk),
   or more than 1 TiB, so a damaged or hostile archive can't fill the disk.
