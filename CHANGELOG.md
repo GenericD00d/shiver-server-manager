@@ -4,6 +4,8 @@
 
 ### Security
 
+- A Sharkord version on the tested list must match the build the manager was tested with, not just
+  its own release's checksum. Sharkord 0.0.30, 0.0.31 and 0.0.33 are pinned for both Linux builds.
 - The list of Shiver plugins on offer is built into the manager instead of read from GitHub, so it
   changes only with a manager release, and only plugins from the Shiver repositories are accepted.
   A new plugin now appears when you update the manager. Reading the list no longer needs a GitHub

@@ -194,7 +194,8 @@ func TestVersions(t *testing.T) {
 	}
 }
 
-func fakeGitHub(t *testing.T, binary []byte, sum string) *Client {
+// fakeGitHub serves the release list, and version's release.json and binary.
+func fakeGitHub(t *testing.T, version string, binary []byte, sum string) *Client {
 	asset, _ := AssetName(runtime.GOARCH)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/releases", func(w http.ResponseWriter, r *http.Request) {
@@ -204,10 +205,10 @@ func fakeGitHub(t *testing.T, binary []byte, sum string) *Client {
 		}
 		fmt.Fprint(w, `[{"tag_name":"v0.0.31","prerelease":true},{"tag_name":"v0.0.30","published_at":"2026-11-06T19:04:31Z"},{"tag_name":"v0.0.29","draft":true}]`)
 	})
-	mux.HandleFunc("/dl/v0.0.30/release.json", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"version":"0.0.30","artifacts":[{"name":%q,"size":%d,"checksum":%q}]}`, asset, len(binary), sum)
+	mux.HandleFunc("/dl/v"+version+"/release.json", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"version":%q,"artifacts":[{"name":%q,"size":%d,"checksum":%q}]}`, version, asset, len(binary), sum)
 	})
-	mux.HandleFunc("/dl/v0.0.30/"+asset, func(w http.ResponseWriter, _ *http.Request) { w.Write(binary) })
+	mux.HandleFunc("/dl/v"+version+"/"+asset, func(w http.ResponseWriter, _ *http.Request) { w.Write(binary) })
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	c := NewClient("test", filepath.Join(t.TempDir(), "cache.json"))
@@ -216,7 +217,7 @@ func fakeGitHub(t *testing.T, binary []byte, sum string) *Client {
 }
 
 func TestReleasesSkipsDraftsAndCaches(t *testing.T) {
-	c := fakeGitHub(t, nil, "")
+	c := fakeGitHub(t, "0.0.30", nil, "")
 	rs, err := c.Releases(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -239,24 +240,51 @@ func TestInstallChecksChecksum(t *testing.T) {
 	sum := sha256.Sum256(bin)
 	opt := t.TempDir()
 
-	bad := fakeGitHub(t, bin, strings.Repeat("0", 64))
-	if err := bad.Install(context.Background(), opt, "0.0.30"); err == nil || !strings.Contains(err.Error(), "checksum") {
+	bad := fakeGitHub(t, "0.0.32", bin, strings.Repeat("0", 64))
+	if err := bad.Install(context.Background(), opt, "0.0.32"); err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("bad checksum: %v", err)
 	}
-	if _, err := os.Stat(BinaryPath(opt, "0.0.30")); err == nil {
+	if _, err := os.Stat(BinaryPath(opt, "0.0.32")); err == nil {
 		t.Fatal("bad download installed")
 	}
 
-	good := fakeGitHub(t, bin, hex.EncodeToString(sum[:]))
-	if err := good.Install(context.Background(), opt, "0.0.30"); err != nil {
+	good := fakeGitHub(t, "0.0.32", bin, hex.EncodeToString(sum[:]))
+	if err := good.Install(context.Background(), opt, "0.0.32"); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := os.ReadFile(BinaryPath(opt, "0.0.30"))
+	got, _ := os.ReadFile(BinaryPath(opt, "0.0.32"))
 	if string(got) != string(bin) {
 		t.Fatal("installed binary differs")
 	}
 	if err := good.Install(context.Background(), opt, "../evil"); err == nil {
 		t.Fatal("path in version accepted")
+	}
+}
+
+// A tested version must match the checksum it was tested with, even when the
+// release's own release.json agrees with a different binary.
+func TestInstallChecksTestedChecksum(t *testing.T) {
+	bin := []byte("#!/bin/sh\necho not the tested sharkord\n")
+	sum := sha256.Sum256(bin)
+	opt := t.TempDir()
+	c := fakeGitHub(t, "0.0.33", bin, hex.EncodeToString(sum[:]))
+	if err := c.Install(context.Background(), opt, "0.0.33"); err == nil || !strings.Contains(err.Error(), "tested") {
+		t.Fatalf("a binary unlike the tested one was accepted: %v", err)
+	}
+	if _, err := os.Stat(BinaryPath(opt, "0.0.33")); err == nil {
+		t.Fatal("installed")
+	}
+}
+
+// Every tested version pins both Linux builds.
+func TestTestedVersionsPinBothBuilds(t *testing.T) {
+	for _, v := range Tested {
+		for _, arch := range []string{"amd64", "arm64"} {
+			asset, _ := AssetName(arch)
+			if len(v.SHA256[asset]) != 64 {
+				t.Errorf("%s has no SHA-256 for %s", v.Version, asset)
+			}
+		}
 	}
 }
 
@@ -295,7 +323,7 @@ func TestSetTokenHash(t *testing.T) {
 }
 
 func TestOfferedIsAnyPublishedRelease(t *testing.T) {
-	c := fakeGitHub(t, nil, "")
+	c := fakeGitHub(t, "0.0.30", nil, "")
 	ctx := context.Background()
 	if v, err := c.Offered(ctx, ""); err != nil || v != "0.0.30" {
 		t.Fatalf("default: %q %v", v, err)
@@ -313,10 +341,10 @@ func TestOfferedIsAnyPublishedRelease(t *testing.T) {
 
 func TestFactsCarryForward(t *testing.T) {
 	newest := LatestTested()
-	if f := FactsFor("9.9.9"); f.Version != "9.9.9" || f.PluginSDK != newest.PluginSDK || f.DBSwitches != newest.DBSwitches {
+	if f := FactsFor("9.9.9"); f.Version != "9.9.9" || f.PluginSDK != newest.PluginSDK || f.DBSwitches != newest.DBSwitches || f.SHA256 != nil {
 		t.Fatalf("newer version: %+v", f)
 	}
-	if f := FactsFor("v" + Tested[0].Version); f != Tested[0] {
+	if f := FactsFor("v" + Tested[0].Version); !reflect.DeepEqual(f, Tested[0]) {
 		t.Fatalf("checked version: %+v", f)
 	}
 	if f := FactsFor("0.0.1"); f.PluginSDK != Tested[0].PluginSDK {
@@ -325,7 +353,7 @@ func TestFactsCarryForward(t *testing.T) {
 }
 
 func TestOfferedWithoutGitHubsList(t *testing.T) {
-	c := fakeGitHub(t, nil, "")
+	c := fakeGitHub(t, "0.0.30", nil, "")
 	c.CacheFile = ""
 	c.APIBase = "http://127.0.0.1:1" // GitHub refusing, or unreachable
 	ctx := context.Background()

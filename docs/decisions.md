@@ -211,6 +211,18 @@ took plugins from, with no release involved; plugins run inside Sharkord with a 
 repositories outside `GenericD00d/`. Plugins' releases are still read live. The live list existed so
 a token could read it while the repository was private; that's no longer needed.
 
+## 2026-12-10: Pin the tested Sharkord builds
+
+**Why:** a review found that Sharkord binaries were checked only against the `release.json` in the
+same upstream release, so a changed upstream release of a tested version would install without
+notice.
+
+**What:** each `Tested` entry now holds both Linux builds' SHA-256, and `Install` refuses a tested
+version whose `release.json` gives anything else. Versions not on the list keep the release's own
+check. The hashes for 0.0.30, 0.0.31 and 0.0.33 were taken from each `release.json` on 2026-12-10
+and matched against the downloaded files. `TestInstallChecksTestedChecksum`,
+`TestTestedVersionsPinBothBuilds`.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
