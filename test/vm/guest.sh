@@ -36,6 +36,9 @@ echo "ssm-outsider:$PW" | chpasswd
 su ssm-admin -s /bin/sh -c "sudo -n /usr/bin/shiver-server-manager version"
 if su ssm-outsider -s /bin/sh -c "sudo -n /usr/bin/shiver-server-manager version"; then echo "a non-admin got in"; exit 1; fi
 
+# CI's lookup of the latest Shiver release (ci.yml), so the tests don't hit GitHub's limit.
+[ -f /root/ci/shiver-release.json ] && install -D -m 600 /root/ci/shiver-release.json /var/lib/shiver-server-manager/cache/shiver-release.json
+
 cd /root/ci/pebble
 PEBBLE_VA_ALWAYS_VALID=1 PEBBLE_WFE_NONCEREJECT=0 nohup ./pebble -config test/config/pebble-config.json > /root/ci/pebble.log 2>&1 &
 cd /root/ci

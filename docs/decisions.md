@@ -114,11 +114,133 @@ stop waits out systemd's 90 seconds and is killed. The tests now create and impo
 (`e2eSharkord`), since what they check is the manager; docs/tested-versions.md records the problem
 for admins.
 
+## 2026-12-03: Verified against Sharkord v0.0.33 source
+
+Compared with v0.0.31 (0.0.32 is covered by the same diff): `PLUGIN_SDK_VERSION` is still 2 (the SDK only gained `users.update`, plugin pages and multi-value settings); env names, data paths, `/healthz`, the first-start token output, the token hash and the plugin log lines are the same; the release assets are the same. Four database migrations (0041 to 0044: settings for link previews, the media proxy and signed asset URLs, and a `metrics_samples` table). Sharkord runs them on start; an update that doesn't start rolls back to the pre-update backup, so the older version never sees the migrated database. The interface folder now holds `.br` and `.gz` copies, which backups already skip with the rest of `interface/`. mediasoup is still 3.32.2 and there is still no signal handler, so 0.0.33 is expected to stop as slowly as 0.0.31; not yet run, since no Linux machine was to hand. `e2eSharkord` stays on 0.0.30.
+
+## 2026-12-04: Stop Sharkord with SIGHUP
+
+**Why:** measured on GitHub's Ubuntu 24.04 runners, each Sharkord release run as a transient systemd
+unit (`systemd-run`, its own user and `HOME`, autoupdate off), started, `/healthz` answering, then
+`systemctl stop` timed: 0.0.30 stops in 0.02 seconds; 0.0.31, 0.0.32 and 0.0.33 all time out at 90
+seconds and are killed (`Result=timeout`). On 0.0.33, `KillSignal=SIGINT`, `KillMode=mixed` and
+both together time out the same way; `KillSignal=SIGHUP` stops it in 0.02 seconds with
+`Result=success`. By the time systemd kills, only the main process is left, so the mediasoup worker
+does exit. Sharkord has no signal handler of its own, so up to 0.0.30 SIGTERM ended it by default;
+from 0.0.31 something in the process listens for SIGTERM and SIGINT, which turns off that default
+without exiting. The likely source is 0.0.31's mediasoup update (3.19.19 to 3.32.2); the worker also
+went from several threads to one, as `disableLiburing: true` was dropped.
+
+**Consequences:** `sharkord@.service` sets `KillSignal=SIGHUP`. It ends Sharkord as abruptly as
+SIGTERM did on 0.0.30, and far sooner than the SIGKILL it got before; SQLite's journal keeps the
+database whole either way. The end-to-end tests move to 0.0.33.
+
+Moving them showed one more thing: on CI's runners, Chromium reports its language as `en-US@posix` (the
+runner's POSIX locale), and Sharkord 0.0.33 throws `Invalid language tag: en-US@posix` at start, so
+the voice test saw a blank page; 0.0.30 doesn't. Real browsers report tags like `en-US`, so this
+only touches the test, which now sets `locale: 'en-US'` and logs uncaught page errors.
+
+## 2026-12-10: Count login attempts before PAM, and the web page's apart from the terminal's
+
+**Why:** a review found the pause could be outrun. Attempts were counted only after PAM failed, the
+web page built a new throttle for each request, and nothing locked the counts file between the CLI
+and the web page. With the page on a domain, guesses in parallel got far more than 5 tries, and
+failures on the page could keep an admin's terminal login paused.
+
+**What:** an attempt counts when it starts, under a mutex and a flock on the counts file; a success
+clears the username's count. The web page shares one throttle and runs at most 4 password checks at
+once (a 429 past that). At the owner's choice, web attempts are counted by client address and
+username, and by address alone at 20, apart from the terminal's per-username count. The address is
+the rightmost `X-Forwarded-For` entry when the request comes from Caddy on loopback; an IPv6 client
+counts by its /64. A success forgets only its own attempt from the per-address count, so logging in
+neither adds up nor wipes other failures. Every save drops expired entries, and the file keeps at
+most 10,000 keys.
+
+**Tested by:** `TestThrottleHoldsUnderParallelAttempts` (failed before the change: all 50 parallel
+attempts reached PAM), `TestParallelLoginsShareTheThrottle`, `TestLoginsAtOnceAreCapped`,
+`TestWebFailuresDontPauseTheTerminal`, `TestClientLimitSpansUsernames`,
+`TestSuccessForgetsOnlyItsOwnClientAttempt`, `TestStaleKeysArePruned`, `TestKeysAreCapped`,
+`TestClientAddr`.
+
+## 2026-12-10: Log in once, before any command runs
+
+**Why:** a review found that, although AGENTS.md said the login was enforced in `PersistentPreRunE`,
+that hook only checked Linux, root and file ownership; each command logged in itself. Every command
+did, but sudoers lets admins run any command as root with no password, so one that forgot would
+have skipped the login. `noRootNeeded` also matched a command's own name, so a future subcommand
+called `version` or `help` would have skipped the root checks.
+
+**What:** `PersistentPreRunE` now logs in for every command, by full path, except `version`, `help`,
+`completion` and `internal-*` (no root needed) and the menu and `web serve` (their own login).
+`login` does nothing once the run has a session, so commands run from the menu don't ask again.
+`TestEveryCommandLogsIn` walks the whole command tree.
+
+## 2026-12-10: Cap what a restore unpacks
+
+**Why:** a review found that restores and imports unpacked with no size limit, although SECURITY.md
+and AGENTS.md said archives were unpacked under size caps. A small archive that decompresses to a
+huge file could fill the disk and stop every server on the machine.
+
+**What:** `backup.Read` refuses an entry whose size would take the total past the lower of 1 TiB and
+the destination's free space less a margin: 1 GiB, or a twentieth of a smaller file system, since
+an encrypted server's container can be 1 GiB in all (the end-to-end import into one failed with a
+flat 1 GiB). The size comes from the tar header, which is all the
+reader will give for that entry, so it's checked before anything is written; the caller removes the
+staging folder. `TestReadStopsAtSizeCap`.
+
+## 2026-12-10: Name the programs run outside internal/run, and check Docker names
+
+**Why:** a review found six direct `os/exec` calls, though AGENTS.md said every program ran through
+`internal/run`, and that the container name after `docker:` reached `docker inspect` and `docker
+stop` unchecked. All the calls used fixed programs and argument lists, so nothing was injectable,
+but the rule and the code disagreed.
+
+**What:** `docker stop` now runs through `internal/run`. The other five run as another user or
+stream output, which `internal/run` doesn't do, so AGENTS.md names them, and
+`TestNoOtherFileImportsOSExec` fails if any other file imports `os/exec`. Container names are
+checked against Docker's own pattern and passed after `--`.
+
+## 2026-12-10: Build the plugin list in, at the owner's request
+
+**Why:** the manager read `plugins.json` from the repository's main branch at run time, and accepted
+any repository it named. A commit to main changed, within the hour, where every installed manager
+took plugins from, with no release involved; plugins run inside Sharkord with a server's data.
+
+**What:** at the owner's choice (bundled rather than live), `plugins.json` is embedded with
+`go:embed` (`plugins.go`), so the list changes only with a release, and `Catalog.Check` refuses
+repositories outside `GenericD00d/`. Plugins' releases are still read live. The live list existed so
+a token could read it while the repository was private; that's no longer needed.
+
+## 2026-12-10: Pin the tested Sharkord builds
+
+**Why:** a review found that Sharkord binaries were checked only against the `release.json` in the
+same upstream release, so a changed upstream release of a tested version would install without
+notice.
+
+**What:** each `Tested` entry now holds both Linux builds' SHA-256, and `Install` refuses a tested
+version whose `release.json` gives anything else. Versions not on the list keep the release's own
+check. The hashes for 0.0.30, 0.0.31 and 0.0.33 were taken from each `release.json` on 2026-12-10
+and matched against the downloaded files. `TestInstallChecksTestedChecksum`,
+`TestTestedVersionsPinBothBuilds`.
+
+## 2026-12-11: Releases are signed with Shiver's update key, at the owner's request
+
+**Decision:** the manager refuses its own packages, the plugins in `plugins.json` and the companion
+plugin unless their checksum file carries a minisign signature from the Shiver key. That is the key
+Shiver's desktop updater already checks, so the family has one key, already kept offline with two
+backups. Signing happens on the owner's machine; CI publishes releases as drafts.
+
+**Why:** checksums from the same release prove a download is intact, not who made it. Anyone with
+the GitHub account or a release token could publish a release installed managers would run as root.
+
+**Consequences:** the first release that checks needs the latest plugin and Shiver releases signed
+first (RELEASING.md). A lost or leaked key is replaced only by a manager release admins install by
+hand. `.deb` and `.rpm` packages stay unsigned; the signed `SHA256SUMS` covers them.
+
 ## Open items
 
-- **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
-- **Sharkord 0.0.31 doesn't stop on SIGTERM** (docs/tested-versions.md). Report it to Sharkord with
-  a reproduction, and move `e2eSharkord` on once a release stops cleanly.
+- **Report to Sharkord that 0.0.31 and newer ignore SIGTERM and SIGINT** (2026-12-04 below), with
+  the reproduction there. Once a release exits on SIGTERM again, `KillSignal=SIGHUP` can go.
 
 Manual checks still to do:
 

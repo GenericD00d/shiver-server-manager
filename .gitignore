@@ -6,3 +6,6 @@
 *.test
 *.out
 node_modules/
+
+# where the signing key is on the owner's machine; never committed
+KEYS.local.md

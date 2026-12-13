@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// backoff is the wait before the first retry; each later one waits longer.
+var backoff = 2 * time.Second
+
 // Do sends the request made by newReq, retrying up to three times on a
 // network error or a 5xx answer.
 func Do(ctx context.Context, c *http.Client, newReq func() (*http.Request, error)) (*http.Response, error) {
@@ -18,7 +21,7 @@ func Do(ctx context.Context, c *http.Client, newReq func() (*http.Request, error
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
-			case <-time.After(time.Duration(attempt) * 2 * time.Second):
+			case <-time.After(time.Duration(attempt) * backoff):
 			}
 		}
 		var req *http.Request

@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- The manager checks that a release was signed with the Shiver key before it installs it: its own
+  updates, Shiver plugins and the companion plugin. A release published by anyone else, even from
+  the project's own GitHub account, is refused.
+- A Sharkord version on the tested list must match the build the manager was tested with, not just
+  its own release's checksum. Sharkord 0.0.30, 0.0.31 and 0.0.33 are pinned for both Linux builds.
+- The list of Shiver plugins on offer is built into the manager instead of read from GitHub, so it
+  changes only with a manager release, and only plugins from the Shiver repositories are accepted.
+  A new plugin now appears when you update the manager. Reading the list no longer needs a GitHub
+  token.
+- Restoring a backup or importing an export stops, and removes what it unpacked, if the archive
+  would unpack to more than the free space less a margin (1 GiB, or a twentieth of a smaller disk),
+  or more than 1 TiB, so a damaged or hostile archive can't fill the disk.
+- The login pause now holds when many logins arrive at once, and the web page runs at most 4
+  password checks at a time. Failed logins on the web page are counted per address and username,
+  and per address across usernames, apart from the terminal's count, so they no longer pause an
+  admin's terminal login.
+- Built with Go 1.27.5 and golang.org/x/net 0.64.0, which fix excessive CPU use in HTTP/2 when a
+  peer sends many trailers ([GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)). The web page
+  serves HTTP/2.
+
+## 0.3.5 (2026-12-04)
+
+### Fixed
+
+- Stopping, restarting, updating or backing up a server on Sharkord 0.0.31 or newer no longer takes
+  90 seconds and ends with a kill. Those releases ignore SIGTERM, so `sharkord@.service` now stops
+  Sharkord with SIGHUP, which ends it at once, as SIGTERM did on 0.0.30. The end-to-end tests now
+  run on Sharkord 0.0.33.
+
+## 0.3.4 (2026-12-04)
+
+### Changed
+
+- CI looks up the latest Shiver release with its own token and seeds the manager's cache before
+  the end-to-end tests, which kept failing on GitHub's limit for unauthenticated calls (403).
+- Sharkord 0.0.33 is checked and added to the tested list. Known problem: like 0.0.31, it doesn't
+  exit when stopped (same mediasoup, still no signal handler), so stops take 90 seconds and end
+  with a kill. Pick 0.0.30 to avoid it.
+
 ## 0.3.3 (2026-11-14)
 
 ### Added

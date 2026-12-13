@@ -9,6 +9,10 @@ User=sharkord-%i
 Group=sharkord-%i
 EnvironmentFile=/etc/shiver-server-manager/instances/%i.env
 ExecStart=/var/lib/shiver-server-manager/bin/%i
+# Sharkord has no shutdown handler. Up to 0.0.30, SIGTERM simply ended it; from 0.0.31 something
+# listens for SIGTERM and SIGINT, so it ignores both and systemd kills it after 90 seconds. SIGHUP
+# still ends it at once, as SIGTERM did (docs/decisions.md, 2026-12-04).
+KillSignal=SIGHUP
 Restart=on-failure
 RestartSec=5s
 UMask=0077

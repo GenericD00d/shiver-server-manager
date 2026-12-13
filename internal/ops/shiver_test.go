@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/GenericD00d/shiver-server-manager/internal/plugins"
+	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
 )
 
 func shiverZip(version string) []byte {
@@ -39,6 +40,7 @@ func shiverZip(version string) []byte {
 // fakeShiver serves a release whose plugin version can be changed.
 func fakeShiver(t *testing.T, h *harness) *string {
 	version := "0.3.2"
+	testutil.UseTestSigningKey(t)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		zb := shiverZip(version)
@@ -46,11 +48,15 @@ func fakeShiver(t *testing.T, h *harness) *string {
 		name := "shiver-plugin-" + version + ".zip"
 		switch r.URL.Path {
 		case "/repo/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":%q,"browser_download_url":"%s/zip"},{"name":"SHA256SUMS.txt","browser_download_url":"%s/sums"}]}`, name, srv.URL, srv.URL)
+			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":%q,"browser_download_url":"%s/zip"},{"name":"SHA256SUMS.txt","browser_download_url":"%[2]s/sums"},{"name":"SHA256SUMS.txt.minisig","browser_download_url":"%[2]s/sig"}]}`, name, srv.URL)
 		case "/zip":
 			w.Write(zb)
-		case "/sums":
-			fmt.Fprintf(w, "%s *%s\n", hex.EncodeToString(sum[:]), name)
+		case "/sums", "/sig":
+			sums := fmt.Sprintf("%s *%s\n", hex.EncodeToString(sum[:]), name)
+			if r.URL.Path == "/sig" {
+				sums = testutil.Minisign([]byte(sums))
+			}
+			fmt.Fprint(w, sums)
 		}
 	}))
 	t.Cleanup(srv.Close)

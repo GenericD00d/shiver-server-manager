@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
+	shiverservermanager "github.com/GenericD00d/shiver-server-manager"
 	"github.com/GenericD00d/shiver-server-manager/internal/fsutil"
 	"github.com/GenericD00d/shiver-server-manager/internal/httpx"
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
 )
 
-// CatalogURL is plugins.json at the top of the manager's own repository:
-// the Shiver plugins the manager offers. The contents API (rather than a
-// raw link) works with a token while the repository is private.
-const CatalogURL = "https://api.github.com/repos/GenericD00d/shiver-server-manager/contents/plugins.json?ref=main"
+// PluginOwner is the GitHub account every Shiver plugin comes from.
+const PluginOwner = "GenericD00d"
 
 // CatalogEntry is one plugin in plugins.json.
 type CatalogEntry struct {
@@ -42,8 +42,7 @@ type CatalogEntry struct {
 
 // Catalog is plugins.json.
 type Catalog struct {
-	Plugins   []CatalogEntry `json:"plugins"`
-	FetchedAt time.Time      `json:"fetchedAt,omitempty"`
+	Plugins []CatalogEntry `json:"plugins"`
 }
 
 var repoRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
@@ -60,7 +59,7 @@ func (c Catalog) Check() error {
 			return fmt.Errorf("the plugin list has a bad id %q", e.ID)
 		case seen[e.ID]:
 			return fmt.Errorf("the plugin list has %q twice", e.ID)
-		case !repoRE.MatchString(e.Repo) || strings.Contains(e.Repo, ".."):
+		case !repoRE.MatchString(e.Repo) || strings.Contains(e.Repo, "..") || !strings.HasPrefix(e.Repo, PluginOwner+"/"):
 			return fmt.Errorf("the plugin list has a bad repository %q for %s", e.Repo, e.ID)
 		case e.Checksums == "" || strings.ContainsAny(e.Checksums, "/\\"):
 			return fmt.Errorf("the plugin list has a bad checksums file for %s", e.ID)
@@ -92,15 +91,16 @@ type CatalogRelease struct {
 	AssetURL  string    `json:"assetURL"`
 	SumsName  string    `json:"sumsName"`
 	SumsURL   string    `json:"sumsURL"`
+	SigURL    string    `json:"sigURL"`
 	FetchedAt time.Time `json:"fetchedAt"`
 }
 
-// CatalogClient reads plugins.json and the plugins' releases from GitHub,
-// caching both for an hour.
+// CatalogClient reads the built-in plugins.json, and the plugins' releases
+// from GitHub, cached for an hour.
 type CatalogClient struct {
 	HTTP      *http.Client
 	UserAgent string
-	URL       string // CatalogURL
+	List      []byte // plugins.json; nil means the built-in one
 	APIBase   string // https://api.github.com
 	TokenFile string // a GitHub token, while the repository is private
 	CacheFile string
@@ -108,12 +108,11 @@ type CatalogClient struct {
 }
 
 func NewCatalogClient(userAgent, tokenFile, cacheFile string) *CatalogClient {
-	return &CatalogClient{HTTP: &http.Client{Timeout: 2 * time.Minute}, UserAgent: userAgent, URL: CatalogURL,
+	return &CatalogClient{HTTP: &http.Client{Timeout: 2 * time.Minute}, UserAgent: userAgent,
 		APIBase: "https://api.github.com", TokenFile: tokenFile, CacheFile: cacheFile, CacheFor: time.Hour}
 }
 
 type catalogCache struct {
-	Catalog  Catalog                   `json:"catalog"`
 	Releases map[string]CatalogRelease `json:"releases"`
 }
 
@@ -185,19 +184,12 @@ func (c *CatalogClient) get(ctx context.Context, url, accept string, limit int64
 // ErrUnavailable wraps every reason the plugin list can't be read.
 var ErrUnavailable = errors.New("Shiver plugins are unavailable")
 
-// Catalog reads plugins.json (cached).
-func (c *CatalogClient) Catalog(ctx context.Context) (Catalog, error) {
-	cc := c.loadCache()
-	if c.fresh(cc.Catalog.FetchedAt) && cc.Catalog.Check() == nil {
-		return cc.Catalog, nil
-	}
-	b, status, err := c.get(ctx, c.URL, "application/vnd.github.raw+json", 1<<20)
-	if err != nil {
-		hint := ""
-		if status == http.StatusNotFound {
-			hint = " (while the repository is private, save a GitHub token with System > Updates or 'self-update token')"
-		}
-		return Catalog{}, fmt.Errorf("%w: couldn't read the plugin list: %v%s", ErrUnavailable, err, hint)
+// Catalog reads plugins.json. It's built in, so an error means a broken
+// build, which TestBuiltInCatalog catches.
+func (c *CatalogClient) Catalog(context.Context) (Catalog, error) {
+	b := c.List
+	if b == nil {
+		b = shiverservermanager.PluginsJSON
 	}
 	var cat Catalog
 	if err := json.Unmarshal(b, &cat); err != nil {
@@ -206,9 +198,6 @@ func (c *CatalogClient) Catalog(ctx context.Context) (Catalog, error) {
 	if err := cat.Check(); err != nil {
 		return Catalog{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
-	cat.FetchedAt = time.Now()
-	cc.Catalog = cat
-	c.saveCache(cc)
 	return cat, nil
 }
 
@@ -245,8 +234,11 @@ func (c *CatalogClient) Latest(ctx context.Context, e CatalogEntry) (CatalogRele
 	}
 	r.SumsName = strings.ReplaceAll(e.Checksums, "{version}", r.Version)
 	for _, a := range raw.Assets {
-		if a.Name == r.SumsName {
+		switch a.Name {
+		case r.SumsName:
 			r.SumsURL = a.URL
+		case signing.SigName(r.SumsName):
+			r.SigURL = a.URL
 		}
 	}
 	if r.SumsURL == "" {
@@ -286,6 +278,16 @@ func (c *CatalogClient) Download(ctx context.Context, r CatalogRelease, file str
 	sums, _, err := c.get(ctx, r.SumsURL, "", 1<<20)
 	if err != nil {
 		return fmt.Errorf("download %s: %w", r.SumsName, err)
+	}
+	if r.SigURL == "" {
+		return fmt.Errorf("%s isn't signed: the release has no %s", r.AssetName, signing.SigName(r.SumsName))
+	}
+	sig, _, err := c.get(ctx, r.SigURL, "", signing.MaxSig)
+	if err != nil {
+		return fmt.Errorf("download %s: %w", signing.SigName(r.SumsName), err)
+	}
+	if err := signing.Check(sums, sig); err != nil {
+		return fmt.Errorf("%s: %w", r.SumsName, err)
 	}
 	want, err := checksumIn(sums, r.SumsName, r.AssetName)
 	if err != nil {

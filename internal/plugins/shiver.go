@@ -21,6 +21,7 @@ import (
 
 	"github.com/GenericD00d/shiver-server-manager/internal/fsutil"
 	"github.com/GenericD00d/shiver-server-manager/internal/httpx"
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
 )
 
 // ID is Shiver's plugin ID.
@@ -72,6 +73,7 @@ type Release struct {
 	ZipName   string    `json:"zipName"`
 	ZipURL    string    `json:"zipURL"`
 	SumsURL   string    `json:"sumsURL"`
+	SigURL    string    `json:"sigURL"`
 	FetchedAt time.Time `json:"fetchedAt"`
 }
 
@@ -135,6 +137,8 @@ func (c *Client) Latest(ctx context.Context) (Release, error) {
 			r.ZipName, r.ZipURL = a.Name, a.URL
 		case a.Name == "SHA256SUMS.txt":
 			r.SumsURL = a.URL
+		case a.Name == signing.SigName("SHA256SUMS.txt"):
+			r.SigURL = a.URL
 		}
 	}
 	if r.ZipURL == "" || r.SumsURL == "" {
@@ -183,11 +187,21 @@ func SumFor(sums []byte, name string) (string, error) {
 }
 
 // Download fetches the zip and checks it against SHA256SUMS.txt from the
-// same release. That catches a broken download, not a tampered release.
+// same release, once that is shown to be signed with the Shiver key.
 func (c *Client) Download(ctx context.Context, r Release) ([]byte, error) {
 	sums, err := c.get(ctx, r.SumsURL, 1<<20)
 	if err != nil {
 		return nil, err
+	}
+	if r.SigURL == "" {
+		return nil, fmt.Errorf("Shiver %s isn't signed: the release has no %s", r.Tag, signing.SigName("SHA256SUMS.txt"))
+	}
+	sig, err := c.get(ctx, r.SigURL, signing.MaxSig)
+	if err != nil {
+		return nil, err
+	}
+	if err := signing.Check(sums, sig); err != nil {
+		return nil, fmt.Errorf("SHA256SUMS.txt: %w", err)
 	}
 	want, err := SumFor(sums, r.ZipName)
 	if err != nil {
