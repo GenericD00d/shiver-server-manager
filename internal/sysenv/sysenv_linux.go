@@ -44,7 +44,13 @@ func CheckOwnership() error {
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return err
 	}
-	for _, p := range []string{exe, paths.ConfigDir, paths.StateDir} {
+	return checkPaths(exe, paths.ConfigDir, paths.StateDir)
+}
+
+// checkPaths refuses any of ps that isn't root-owned, or that its group or
+// others can write.
+func checkPaths(ps ...string) error {
+	for _, p := range ps {
 		fi, err := os.Stat(p)
 		if os.IsNotExist(err) {
 			continue
