@@ -27,6 +27,7 @@ import (
 	"github.com/GenericD00d/shiver-server-manager/internal/fsutil"
 	"github.com/GenericD00d/shiver-server-manager/internal/httpx"
 	"github.com/GenericD00d/shiver-server-manager/internal/sharkord"
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
 )
 
 // Client talks to the manager's GitHub repository.
@@ -181,9 +182,9 @@ func (r Release) asset(name string) (Asset, bool) {
 	return Asset{}, false
 }
 
-// Download saves the package into dir and checks it against SHA256SUMS. The
-// checksum catches a broken download; HTTPS to GitHub is what vouches for
-// the release itself.
+// Download saves the package into dir and checks it against SHA256SUMS,
+// once that is shown to be signed with the Shiver key: the checksum catches a
+// broken download, the signature a release someone else published.
 func (c *Client) Download(ctx context.Context, r Release, name, dir string) (string, error) {
 	sumsAsset, ok := r.asset("SHA256SUMS")
 	if !ok {
@@ -201,6 +202,22 @@ func (c *Client) Download(ctx context.Context, r Release, name, dir string) (str
 	resp.Body.Close()
 	if err != nil {
 		return "", fmt.Errorf("download SHA256SUMS: %w", err)
+	}
+	sigAsset, ok := r.asset(signing.SigName("SHA256SUMS"))
+	if !ok {
+		return "", errors.New("the release isn't signed: it has no SHA256SUMS.minisig")
+	}
+	resp, err = c.request(ctx, sigAsset.URL, "application/octet-stream")
+	if err != nil {
+		return "", fmt.Errorf("download SHA256SUMS.minisig: %w", err)
+	}
+	sig, err := io.ReadAll(io.LimitReader(resp.Body, signing.MaxSig))
+	resp.Body.Close()
+	if err != nil {
+		return "", fmt.Errorf("download SHA256SUMS.minisig: %w", err)
+	}
+	if err := signing.Check(sums, sig); err != nil {
+		return "", fmt.Errorf("SHA256SUMS: %w", err)
 	}
 	want, err := sumFor(sums, name)
 	if err != nil {

@@ -223,9 +223,22 @@ check. The hashes for 0.0.30, 0.0.31 and 0.0.33 were taken from each `release.js
 and matched against the downloaded files. `TestInstallChecksTestedChecksum`,
 `TestTestedVersionsPinBothBuilds`.
 
+## 2026-12-11: Releases are signed with Shiver's update key, at the owner's request
+
+**Decision:** the manager refuses its own packages, the plugins in `plugins.json` and the companion
+plugin unless their checksum file carries a minisign signature from the Shiver key. That is the key
+Shiver's desktop updater already checks, so the family has one key, already kept offline with two
+backups. Signing happens on the owner's machine; CI publishes releases as drafts.
+
+**Why:** checksums from the same release prove a download is intact, not who made it. Anyone with
+the GitHub account or a release token could publish a release installed managers would run as root.
+
+**Consequences:** the first release that checks needs the latest plugin and Shiver releases signed
+first (RELEASING.md). A lost or leaked key is replaced only by a manager release admins install by
+hand. `.deb` and `.rpm` packages stay unsigned; the signed `SHA256SUMS` covers them.
+
 ## Open items
 
-- **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
 - **Report to Sharkord that 0.0.31 and newer ignore SIGTERM and SIGINT** (2026-12-04 below), with
   the reproduction there. Once a release exits on SIGTERM again, `KillSignal=SIGHUP` can go.
 

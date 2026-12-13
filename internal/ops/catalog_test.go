@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/GenericD00d/shiver-server-manager/internal/plugins"
+	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
 )
 
 // fakeCatalog sets a plugins.json with temp-share, whose latest release
@@ -21,27 +22,36 @@ import (
 // media-player at the same version.
 func fakeCatalog(t *testing.T, h *harness) (version, archiveID *string) {
 	v, id := "0.0.5", "temp-share"
+	testutil.UseTestSigningKey(t)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := os.ReadFile(pluginTarGz(t, id, v))
 		sum := sha256.Sum256(b)
 		switch r.URL.Path {
 		case "/repos/GenericD00d/temp/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v%[2]s","assets":[{"name":"temp-share-%[2]s.tar.gz","browser_download_url":"%[1]s/a"},{"name":"%[2]s.json","browser_download_url":"%[1]s/j"}]}`, srv.URL, v)
+			fmt.Fprintf(w, `{"tag_name":"v%[2]s","assets":[{"name":"temp-share-%[2]s.tar.gz","browser_download_url":"%[1]s/a"},{"name":"%[2]s.json","browser_download_url":"%[1]s/j"},{"name":"%[2]s.json.minisig","browser_download_url":"%[1]s/j.sig"}]}`, srv.URL, v)
 		case "/a":
 			w.Write(b)
-		case "/j":
-			fmt.Fprintf(w, `{"checksum":%q}`, hex.EncodeToString(sum[:]))
+		case "/j", "/j.sig":
+			body := fmt.Sprintf(`{"checksum":%q}`, hex.EncodeToString(sum[:]))
+			if r.URL.Path == "/j.sig" {
+				body = testutil.Minisign([]byte(body))
+			}
+			fmt.Fprint(w, body)
 		case "/repos/GenericD00d/media/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v%[2]s","assets":[{"name":"media-player-%[2]s.tar.gz","browser_download_url":"%[1]s/m"},{"name":"%[2]s.json","browser_download_url":"%[1]s/mj"}]}`, srv.URL, v)
-		case "/m", "/mj":
+			fmt.Fprintf(w, `{"tag_name":"v%[2]s","assets":[{"name":"media-player-%[2]s.tar.gz","browser_download_url":"%[1]s/m"},{"name":"%[2]s.json","browser_download_url":"%[1]s/mj"},{"name":"%[2]s.json.minisig","browser_download_url":"%[1]s/mj.sig"}]}`, srv.URL, v)
+		case "/m", "/mj", "/mj.sig":
 			mb, _ := os.ReadFile(pluginTarGz(t, "media-player", v))
 			if r.URL.Path == "/m" {
 				w.Write(mb)
 				return
 			}
 			msum := sha256.Sum256(mb)
-			fmt.Fprintf(w, `{"checksum":%q}`, hex.EncodeToString(msum[:]))
+			body := fmt.Sprintf(`{"checksum":%q}`, hex.EncodeToString(msum[:]))
+			if r.URL.Path == "/mj.sig" {
+				body = testutil.Minisign([]byte(body))
+			}
+			fmt.Fprint(w, body)
 		}
 	}))
 	t.Cleanup(srv.Close)

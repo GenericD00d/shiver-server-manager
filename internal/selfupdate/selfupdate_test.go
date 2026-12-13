@@ -9,16 +9,22 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
+	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
 )
 
-// fakeGitHub serves a release with a package and SHA256SUMS. With a token
-// set, it answers 404 to requests without it, as GitHub does for private
+// fakeGitHub serves a release with a package, SHA256SUMS and its signature
+// by the test key, which it makes the trusted one. With a token set, it
+// answers 404 to requests without it, as GitHub does for private
 // repositories.
 func fakeGitHub(t *testing.T, token string, pkg []byte, sums string) *httptest.Server {
 	t.Helper()
+	testutil.UseTestSigningKey(t)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token != "" && r.Header.Get("Authorization") != "Bearer "+token {
@@ -27,7 +33,7 @@ func fakeGitHub(t *testing.T, token string, pkg []byte, sums string) *httptest.S
 		}
 		switch r.URL.Path {
 		case "/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[{"name":"ssm_0.2.0_amd64.deb","url":"%[1]s/assets/1"},{"name":"SHA256SUMS","url":"%[1]s/assets/2"}]}`, srv.URL)
+			fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[{"name":"ssm_0.2.0_amd64.deb","url":"%[1]s/assets/1"},{"name":"SHA256SUMS","url":"%[1]s/assets/2"},{"name":"SHA256SUMS.minisig","url":"%[1]s/assets/3"}]}`, srv.URL)
 		case "/assets/1":
 			if r.Header.Get("Accept") != "application/octet-stream" {
 				t.Errorf("asset asked for %q", r.Header.Get("Accept"))
@@ -35,6 +41,8 @@ func fakeGitHub(t *testing.T, token string, pkg []byte, sums string) *httptest.S
 			w.Write(pkg)
 		case "/assets/2":
 			w.Write([]byte(sums))
+		case "/assets/3":
+			w.Write([]byte(testutil.Minisign([]byte(sums))))
 		default:
 			http.NotFound(w, r)
 		}
@@ -85,6 +93,25 @@ func TestDownloadRefusesAMismatch(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Fatalf("left %v", entries)
+	}
+}
+
+func TestDownloadRefusesAReleaseSignedByAnotherKey(t *testing.T) {
+	pkg := []byte("pkg")
+	srv := fakeGitHub(t, "", pkg, sum(pkg)+"  ssm_0.2.0_amd64.deb\n")
+	signing.Key = signing.PublicKey // signed, but by the test key, not Shiver's
+	c := client(t, srv, "")
+	rel, _ := c.Latest(context.Background(), true)
+	dir := t.TempDir()
+	if _, err := c.Download(context.Background(), rel, "ssm_0.2.0_amd64.deb", dir); err == nil || !strings.Contains(err.Error(), "not the Shiver key") {
+		t.Fatalf("%v", err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("left %v", entries)
+	}
+	rel.Assets = slices.DeleteFunc(rel.Assets, func(a Asset) bool { return a.Name == "SHA256SUMS.minisig" })
+	if _, err := c.Download(context.Background(), rel, "ssm_0.2.0_amd64.deb", dir); err == nil || !strings.Contains(err.Error(), "isn't signed") {
+		t.Fatalf("%v", err)
 	}
 }
 

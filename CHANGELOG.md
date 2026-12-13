@@ -4,6 +4,9 @@
 
 ### Security
 
+- The manager checks that a release was signed with the Shiver key before it installs it: its own
+  updates, Shiver plugins and the companion plugin. A release published by anyone else, even from
+  the project's own GitHub account, is refused.
 - A Sharkord version on the tested list must match the build the manager was tested with, not just
   its own release's checksum. Sharkord 0.0.30, 0.0.31 and 0.0.33 are pinned for both Linux builds.
 - The list of Shiver plugins on offer is built into the manager instead of read from GitHub, so it

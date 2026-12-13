@@ -79,7 +79,7 @@ SECURITY.md explains why each one matters.
 | Archives may hold only plain files and folders, with relative paths, under size caps | `internal/backup/archive.go`, `internal/plugins/archive.go` | `internal/backup/backup_test.go`, `internal/plugins/archive_test.go` |
 | The web page refuses unknown Host headers, demands same-origin and its own header for changes, and never says why a login failed | `internal/web/server.go` | `TestRequestGuards`, `TestLogin` |
 | The browser never sends a command line: each web action maps to a fixed command with validated inputs | `internal/web/actions.go` | `TestActionsBuildFixedCommands`, `TestEveryWebActionIsARealCommand` |
-| Downloads are checked against the checksums their release publishes, and a tested Sharkord version against the checksums it was tested with | `internal/sharkord/releases.go`, `internal/sharkord/tested.go`, `internal/selfupdate/`, `internal/plugins/catalog.go` | Their tests, `TestInstallChecksTestedChecksum` |
+| Downloads are checked against the checksums their release publishes, and a tested Sharkord version against the checksums it was tested with. The manager's own and the plugins' checksum files must be signed with the Shiver key | `internal/sharkord/releases.go`, `internal/sharkord/tested.go`, `internal/selfupdate/`, `internal/plugins/`, `internal/signing/` | Their tests, `TestInstallChecksTestedChecksum`, `internal/signing/signing_test.go` |
 
 ## Conventions
 

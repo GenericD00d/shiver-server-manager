@@ -14,6 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/GenericD00d/shiver-server-manager/internal/signing"
+	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
 )
 
 func makeZip(t *testing.T, files map[string]string, modes map[string]fs.FileMode) []byte {
@@ -82,6 +85,7 @@ func TestUnpackRefusesUnsafeZips(t *testing.T) {
 }
 
 func TestLatestAndDownload(t *testing.T) {
+	testutil.UseTestSigningKey(t)
 	zb := goodZip(t)
 	sum := sha256.Sum256(zb)
 	sums := fmt.Sprintf("0a09 *Shiver_0.2.7_arm64.apk\n%s *shiver-plugin-0.3.2.zip\n", hex.EncodeToString(sum[:]))
@@ -89,11 +93,13 @@ func TestLatestAndDownload(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/repo/releases/latest":
-			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":"Shiver_0.2.7_arm64.apk","browser_download_url":"%[1]s/apk"},{"name":"shiver-plugin-0.3.2.zip","browser_download_url":"%[1]s/zip"},{"name":"SHA256SUMS.txt","browser_download_url":"%[1]s/sums"}]}`, srv.URL)
+			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":"Shiver_0.2.7_arm64.apk","browser_download_url":"%[1]s/apk"},{"name":"shiver-plugin-0.3.2.zip","browser_download_url":"%[1]s/zip"},{"name":"SHA256SUMS.txt","browser_download_url":"%[1]s/sums"},{"name":"SHA256SUMS.txt.minisig","browser_download_url":"%[1]s/sig"}]}`, srv.URL)
 		case "/zip":
 			w.Write(zb)
 		case "/sums":
 			fmt.Fprint(w, sums)
+		case "/sig":
+			fmt.Fprint(w, testutil.Minisign([]byte(sums)))
 		}
 	}))
 	defer srv.Close()
@@ -105,6 +111,17 @@ func TestLatestAndDownload(t *testing.T) {
 	}
 	if _, err := c.Download(context.Background(), r); err != nil {
 		t.Fatal(err)
+	}
+	// signed, but not with the Shiver key; then not signed at all
+	signing.Key = signing.PublicKey
+	if _, err := c.Download(context.Background(), r); err == nil || !strings.Contains(err.Error(), "not the Shiver key") {
+		t.Fatalf("%v", err)
+	}
+	testutil.UseTestSigningKey(t)
+	unsigned := r
+	unsigned.SigURL = ""
+	if _, err := c.Download(context.Background(), unsigned); err == nil || !strings.Contains(err.Error(), "isn't signed") {
+		t.Fatalf("%v", err)
 	}
 	sums = strings.Replace(sums, hex.EncodeToString(sum[:]), strings.Repeat("0", 64), 1)
 	if _, err := c.Download(context.Background(), r); err == nil {
