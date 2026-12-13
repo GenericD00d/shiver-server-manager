@@ -84,10 +84,9 @@ func newHarness(t *testing.T, needCode bool) *harness {
 	}
 	s := &Server{
 		Version: "test", Sessions: NewSessions(), Jobs: NewJobs(run), Read: read,
-		Login: func(user string, p auth.Prompter) error {
-			return (&auth.Login{Auth: fakePAM{needCode}, IsAdmin: func(u string) (bool, error) { return u == "alice", nil }}).Run(user, p)
-		},
-		LogFile: t.TempDir() + "/log", Static: fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}},
+		Auth: fakePAM{needCode}, IsAdmin: func(u string) (bool, error) { return u == "alice", nil },
+		Throttle: &auth.Throttle{Path: filepath.Join(t.TempDir(), "logins.json")},
+		LogFile:  t.TempDir() + "/log", Static: fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}},
 		Hosts: []string{"admin.example.com"}, UploadsDir: filepath.Join(t.TempDir(), "uploads"),
 	}
 	h.uploads = s.UploadsDir

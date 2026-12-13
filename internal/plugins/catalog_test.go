@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,17 +14,10 @@ import (
 	"testing"
 )
 
-// The plugins.json at the top of the repository must load.
-func TestRepositoryCatalog(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "plugins.json"))
+// The plugins.json built into the binary must load.
+func TestBuiltInCatalog(t *testing.T) {
+	c, err := NewCatalogClient("test", "", "").Catalog(context.Background())
 	if err != nil {
-		t.Fatal(err)
-	}
-	var c Catalog
-	if err := json.Unmarshal(b, &c); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Check(); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"shiver", "temp-share", "shiver-media-player"} {
@@ -36,10 +28,12 @@ func TestRepositoryCatalog(t *testing.T) {
 }
 
 func TestCatalogCheck(t *testing.T) {
-	good := CatalogEntry{ID: "temp-share", Name: "T", Repo: "o/r", Asset: `^t-(\d+\.\d+\.\d+)\.tar$`, Checksums: "{version}.json"}
+	good := CatalogEntry{ID: "temp-share", Name: "T", Repo: "GenericD00d/r", Asset: `^t-(\d+\.\d+\.\d+)\.tar$`, Checksums: "{version}.json"}
 	for name, mutate := range map[string]func(*CatalogEntry){
 		"bad id":        func(e *CatalogEntry) { e.ID = "../x" },
-		"bad repo":      func(e *CatalogEntry) { e.Repo = "o/r/../x" },
+		"bad repo":      func(e *CatalogEntry) { e.Repo = "GenericD00d/r/../x" },
+		"other owner":   func(e *CatalogEntry) { e.Repo = "someone/r" },
+		"owner prefix":  func(e *CatalogEntry) { e.Repo = "GenericD00dx/r" },
 		"no group":      func(e *CatalogEntry) { e.Asset = `^t\.tar$` },
 		"bad checksums": func(e *CatalogEntry) { e.Checksums = "../sums" },
 	} {
@@ -57,7 +51,12 @@ func TestCatalogCheck(t *testing.T) {
 	}
 }
 
-// fakeGitHub serves plugins.json and two plugins' releases: one with a
+// testList is a plugins.json naming the two plugins fakeGitHub serves.
+const testList = `{"plugins":[
+	{"id":"temp-share","name":"Temp Share","repo":"GenericD00d/temp","asset":"^temp-share-([0-9.]+)\\.tar\\.gz$","checksums":"{version}.json"},
+	{"id":"shiver","name":"Shiver","repo":"GenericD00d/shiver","asset":"^shiver-plugin-([0-9.]+)\\.zip$","checksums":"SHA256SUMS.txt"}]}`
+
+// fakeGitHub serves two plugins' releases: one with a
 // <version>.json checksum, one with SHA256SUMS.txt.
 func fakeGitHub(t *testing.T, catalogStatus *int, archive []byte) *httptest.Server {
 	sum := sha256.Sum256(archive)
@@ -65,7 +64,7 @@ func fakeGitHub(t *testing.T, catalogStatus *int, archive []byte) *httptest.Serv
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/catalog":
+		case "/repos/GenericD00d/temp/releases/latest":
 			if *catalogStatus != 200 {
 				w.WriteHeader(*catalogStatus)
 				return
@@ -73,12 +72,8 @@ func fakeGitHub(t *testing.T, catalogStatus *int, archive []byte) *httptest.Serv
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				t.Errorf("no token: %q", r.Header.Get("Authorization"))
 			}
-			fmt.Fprint(w, `{"plugins":[
-				{"id":"temp-share","name":"Temp Share","repo":"o/temp","asset":"^temp-share-([0-9.]+)\\.tar\\.gz$","checksums":"{version}.json"},
-				{"id":"shiver","name":"Shiver","repo":"o/shiver","asset":"^shiver-plugin-([0-9.]+)\\.zip$","checksums":"SHA256SUMS.txt"}]}`)
-		case "/repos/o/temp/releases/latest":
 			fmt.Fprintf(w, `{"tag_name":"v0.0.5","assets":[{"name":"temp-share-0.0.5.tar.gz","browser_download_url":"%[1]s/a"},{"name":"0.0.5.json","browser_download_url":"%[1]s/j"}]}`, srv.URL)
-		case "/repos/o/shiver/releases/latest":
+		case "/repos/GenericD00d/shiver/releases/latest":
 			fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":"shiver-plugin-0.3.2.zip","browser_download_url":"%[1]s/a"},{"name":"SHA256SUMS.txt","browser_download_url":"%[1]s/s"}]}`, srv.URL)
 		case "/a":
 			w.Write(archive)
@@ -99,7 +94,7 @@ func testCatalogClient(t *testing.T, srv *httptest.Server) *CatalogClient {
 	tok := filepath.Join(dir, "token")
 	os.WriteFile(tok, []byte("tok\n"), 0o600)
 	c := NewCatalogClient("test", tok, filepath.Join(dir, "cache.json"))
-	c.URL, c.APIBase = srv.URL+"/catalog", srv.URL
+	c.List, c.APIBase = []byte(testList), srv.URL
 	return c
 }
 
@@ -133,20 +128,20 @@ func TestCatalogClient(t *testing.T) {
 		}
 	}
 
-	// Cached: the catalog still loads while GitHub is down.
+	// Cached: a release still loads while GitHub is down.
 	status = 500
-	if _, err := c.Catalog(ctx); err != nil {
+	e, _ := cat.Find("temp-share")
+	if _, err := c.Latest(ctx, e); err != nil {
 		t.Fatalf("cache: %v", err)
 	}
-	// Not cached: unavailable, saying so.
 	c.CacheFile = ""
-	_, err = c.Catalog(ctx)
-	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "Shiver plugins are unavailable") {
-		t.Fatalf("%v", err)
+	if _, err := c.Latest(ctx, e); err == nil {
+		t.Fatal("no error with GitHub down and nothing cached")
 	}
-	status = 404
-	if _, err := c.Catalog(ctx); err == nil || !strings.Contains(err.Error(), "token") {
-		t.Fatalf("404 should mention the token: %v", err)
+	// A broken list says the plugins are unavailable.
+	c.List = []byte(`{"plugins":[{"id":"x","repo":"someone/x"}]}`)
+	if _, err := c.Catalog(ctx); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("%v", err)
 	}
 }
 

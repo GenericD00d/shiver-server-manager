@@ -45,3 +45,16 @@ func FuzzInstanceID(f *testing.F) {
 		}
 	})
 }
+
+func TestDockerName(t *testing.T) {
+	for _, ok := range []string{"sharkord", "my_server.1", "a-b", "3f1c9a2b7d4e"} {
+		if err := DockerName(ok); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "x", "--help", "-x", ".hidden", "a b", "a/b", "a:b", "a\n", strings.Repeat("a", 129)} {
+		if DockerName(bad) == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

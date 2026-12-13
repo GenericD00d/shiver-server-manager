@@ -74,7 +74,7 @@ To reach it from anywhere without a tunnel, give it a domain pointing at the ser
 
 That puts a root-level control panel on the internet behind your OS password, so prefer the tunnel unless you need it. Either way:
 
-- Only `shiver-admins` members can log in, with the same pause after failed logins. Sessions end after 10 idle minutes.
+- Only `shiver-admins` members can log in. After 5 wrong passwords in 15 minutes from one address for one username, or 20 from one address for any usernames, that address is paused for 5 minutes. These counts are apart from the terminal's, so a paused web page never stops you logging in with `sudo shiver-server-manager`. Sessions end after 10 idle minutes.
 - Showing a secret token, making a new one, deleting a server, restoring a backup, changing the vault passphrase and removing everything ask for your password again.
 - Each action runs the same command the terminal runs, logged under your name with "(web)"; its progress shows live.
 - The page refuses requests from other sites and unknown host names.
@@ -136,11 +136,11 @@ A full container stops Sharkord saving messages; the health check warns at 80%. 
 
 By default, backups run at 00:00 and 12:00 and keep the last 14 per server (one week). Each server can have its own schedule and retention, or none: Backups > Schedule on the web page, or `backup schedule <id>` (for example `--times 03:30 --days mon,thu --keep 8`, `--keep-days 30`, or `--off`). The newest backup is never dropped for its age, so a server whose backups are off keeps its last one. Delete single backups with Backups > Delete, or `backup delete <id> <file>`. They're encrypted to the vault's public key, so making them needs no passphrase; restoring needs the vault passphrase or the recovery key. They're in `/var/backups/sharkord/<id>/` unless you choose another backup location. Being encrypted, they're safe to copy off the server (see Help).
 
-Restoring unpacks beside the current data and swaps it in while the server is stopped; if the server doesn't start, the previous data goes back.
+Restoring unpacks beside the current data and swaps it in while the server is stopped; if the server doesn't start, the previous data goes back. A restore or import stops, and removes what it unpacked, if the archive would leave less than 1 GiB free on the data's disk (a twentieth of it, for a disk under 20 GiB such as an encrypted server's container) or unpack to more than 1 TiB.
 
 ## Shiver plugins
 
-The Shiver plugins page (Shiver plugins in the terminal menu, or `plugin catalog`) lists the plugins on offer: [Shiver](https://github.com/GenericD00d/Shiver) itself (the server half of the Shiver apps), [Shiver Temp Share](https://github.com/GenericD00d/shiver-temp-share) and [Shiver Media Player](https://github.com/GenericD00d/shiver-media-player), with each one's latest version and what every server has. The list is `plugins.json` in the manager's own repository, read from GitHub (and kept for an hour), so new plugins appear without updating the manager. While the repository is private, reading it needs the GitHub token from System > Updates; without the list, the page says plugins are unavailable.
+The Shiver plugins page (Shiver plugins in the terminal menu, or `plugin catalog`) lists the plugins on offer: [Shiver](https://github.com/GenericD00d/Shiver) itself (the server half of the Shiver apps), [Shiver Temp Share](https://github.com/GenericD00d/shiver-temp-share) and [Shiver Media Player](https://github.com/GenericD00d/shiver-media-player), with each one's latest version and what every server has. The list is built into the manager, so a new plugin appears when you update the manager. Each plugin's latest release is read from GitHub and kept for an hour.
 
 Install or Update fetches the plugin's latest release, checks it against the checksum published with it and checks its manifest (the right plugin, the plugin SDK of the server's Sharkord), and installs it with plugins switched on. The server is backed up and restarted, and if Sharkord can't load the plugin the previous copy goes back. To install several at once, tick them and choose Install selected: the server is backed up and restarted once for the lot, and if Sharkord can't load one, every previous copy goes back. From the terminal: `plugin add <id> <plugin>...`. The Servers page marks a server with an update waiting with an (i). Remove a plugin in Sharkord's own Settings > Plugins, which also deletes the data it keeps.
 

@@ -52,7 +52,7 @@ test/vm/                     the end-to-end tests in a cloud image under KVM
 test/install-check.sh        installs, checks and removes a package
 docs/                        admin, member and troubleshooting guides, tested versions, decisions,
                              standards.md; docs/design/ holds the original guide and checklist
-plugins.json                 the Shiver plugins on offer: repo, asset pattern, checksum file
+plugins.json                 the Shiver plugins on offer: repo, asset pattern, checksum file (built in by plugins.go)
 scripts/                     check.sh, check-docs.py
 ```
 
