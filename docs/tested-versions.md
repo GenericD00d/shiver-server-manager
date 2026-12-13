@@ -4,7 +4,7 @@ Updated with each release. The manager offers every published Sharkord release; 
 
 | Manager | Sharkord | Plugin SDK | Shiver plugin | Caddy | Systems |
 | --- | --- | --- | --- | --- | --- |
-| Unreleased | 0.0.34 (CI) and 0.0.30 (CI); 0.0.33 as 0.3.5 | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
+| 0.4.1 | 0.0.34 (CI) and 0.0.30 (CI); 0.0.33 as 0.3.5 | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.5 | 0.0.33 (CI) and 0.0.30 (CI); 0.0.31 and 0.0.32 stop measured by hand | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.4 | 0.0.33 (source checked; expected not to stop on SIGTERM, see below), 0.0.31 (source checked) and 0.0.30 (CI) | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.2 | 0.0.31 (source checked; doesn't stop on SIGTERM, see below) and 0.0.30 (CI) | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
