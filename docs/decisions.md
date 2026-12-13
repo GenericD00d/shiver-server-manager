@@ -188,6 +188,18 @@ flat 1 GiB). The size comes from the tar header, which is all the
 reader will give for that entry, so it's checked before anything is written; the caller removes the
 staging folder. `TestReadStopsAtSizeCap`.
 
+## 2026-12-10: Name the programs run outside internal/run, and check Docker names
+
+**Why:** a review found six direct `os/exec` calls, though AGENTS.md said every program ran through
+`internal/run`, and that the container name after `docker:` reached `docker inspect` and `docker
+stop` unchecked. All the calls used fixed programs and argument lists, so nothing was injectable,
+but the rule and the code disagreed.
+
+**What:** `docker stop` now runs through `internal/run`. The other five run as another user or
+stream output, which `internal/run` doesn't do, so AGENTS.md names them, and
+`TestNoOtherFileImportsOSExec` fails if any other file imports `os/exec`. Container names are
+checked against Docker's own pattern and passed after `--`.
+
 ## Open items
 
 - **Signed releases.** Packages, plugins and `plugins.json` are checked only against checksums from the same release. Signing them needs a minisign key that only the owner holds; see [RELEASING.md](../RELEASING.md#keys).
