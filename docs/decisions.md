@@ -239,6 +239,10 @@ hand. `.deb` and `.rpm` packages stay unsigned; the signed `SHA256SUMS` covers t
 A release cached (for an hour) by a manager from before this change has no signature address, so
 it is looked up again instead of refused as unsigned.
 
+## 2026-12-13: Verified against Sharkord v0.0.34 source
+
+Compared with v0.0.33: `PLUGIN_SDK_VERSION` is still 2 (the SDK gained a slot beside channel names); env names, data paths, `/healthz`, the first-start token output, the token hash, the plugin log lines and the release assets are the same, and there are no database migrations. mediasoup is unchanged and there is still no signal handler, so `KillSignal=SIGHUP` still applies. Its server changes are security fixes (role and channel permission checks, the media proxy's SSRF, OIDC linking, secret plugin settings in the log). Both Linux builds' SHA-256 were taken from `release.json` and matched the downloaded files. The end-to-end tests move to 0.0.34.
+
 ## Open items
 
 - **Report to Sharkord that 0.0.31 and newer ignore SIGTERM and SIGINT** (2026-12-04 below), with

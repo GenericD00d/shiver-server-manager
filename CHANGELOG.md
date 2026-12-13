@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Sharkord 0.0.34 is on the tested list, pinned for both Linux builds, and is the default for new
+  servers. It fixes several security problems in Sharkord, so update servers to it.
+
 ## 0.4.0 (2026-12-13)
 
 ### Security

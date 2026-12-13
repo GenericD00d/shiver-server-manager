@@ -39,6 +39,10 @@ var Tested = []TestedVersion{
 		"sharkord-linux-x64":   "858ec4173babc99fe9bc669c9812f3aafd66936a1d95d6791b5f61ef03f2e7b2",
 		"sharkord-linux-arm64": "fc58fd4128d58adca6160e14051bbc697d8c104138e454c64fdc26ccc7d0369d",
 	}},
+	{Version: "0.0.34", PluginSDK: 2, DBSwitches: true, SHA256: map[string]string{
+		"sharkord-linux-x64":   "87ae59bf1e9bca56eb5f593c4b2ecc622f8b23ed1d24a60ca5a9bbd7ba0b864a",
+		"sharkord-linux-arm64": "b5db50917d6fe5153e10568cc9a5212541dbf91a3f5a7f8616ee1752579fe968",
+	}},
 }
 
 // LatestTested is the newest version on the list.

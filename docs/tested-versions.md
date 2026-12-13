@@ -4,6 +4,7 @@ Updated with each release. The manager offers every published Sharkord release; 
 
 | Manager | Sharkord | Plugin SDK | Shiver plugin | Caddy | Systems |
 | --- | --- | --- | --- | --- | --- |
+| Unreleased | 0.0.34 (CI) and 0.0.30 (CI); 0.0.33 as 0.3.5 | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.5 | 0.0.33 (CI) and 0.0.30 (CI); 0.0.31 and 0.0.32 stop measured by hand | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.4 | 0.0.33 (source checked; expected not to stop on SIGTERM, see below), 0.0.31 (source checked) and 0.0.30 (CI) | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
 | 0.3.2 | 0.0.31 (source checked; doesn't stop on SIGTERM, see below) and 0.0.30 (CI) | 2 | 0.3.2 (Shiver 0.2.7) | as 0.2.0 | as 0.2.0 |
@@ -13,7 +14,7 @@ Updated with each release. The manager offers every published Sharkord release; 
 Still to be checked by hand before 0.1.0 is called done (see [docs/decisions.md](decisions.md), Open items): Ubuntu 26.04 and Linux Mint 22 on VMs, a real reboot with encrypted servers, the Sharkord desktop app against both certificate types, root certificates on an iPhone and an Android phone, UPnP on a real home router, firewalld, and a voice call between two machines.
 
 **Sharkord 0.0.31 and newer ignore SIGTERM.** Measured under systemd on 2026-12-04: 0.0.30 stops in
-0.02 seconds; 0.0.31, 0.0.32 and 0.0.33 wait out systemd's 90 seconds and are killed, with SIGINT
+0.02 seconds; 0.0.31, 0.0.32 and 0.0.33 (and 0.0.34, from its source) wait out systemd's 90 seconds and are killed, with SIGINT
 too. SIGHUP stops them at once, so `sharkord@.service` stops with `KillSignal=SIGHUP` (0.3.5;
 with 0.3.4 and earlier, a stop on 0.0.31 and newer takes 90 seconds and ends with a SIGKILL). The
-end-to-end tests run on 0.0.33.
+end-to-end tests run on 0.0.34.

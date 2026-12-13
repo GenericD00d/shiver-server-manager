@@ -58,7 +58,7 @@ func newE2E(t *testing.T) *e2e {
 // SIGHUP instead (packaging/sharkord@.service). Were that to stop working,
 // every stop would wait out systemd's 90 seconds and the suite would run past
 // its timeout (docs/decisions.md, 2026-12-04).
-const e2eSharkord = "0.0.33"
+const e2eSharkord = "0.0.34"
 
 // pinned adds --version e2eSharkord to a create or import that doesn't name one.
 func pinned(args []string) []string {
