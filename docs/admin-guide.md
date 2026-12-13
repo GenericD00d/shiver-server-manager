@@ -74,7 +74,7 @@ To reach it from anywhere without a tunnel, give it a domain pointing at the ser
 
 That puts a root-level control panel on the internet behind your OS password, so prefer the tunnel unless you need it. Either way:
 
-- Only `shiver-admins` members can log in, with the same pause after failed logins. Sessions end after 10 idle minutes.
+- Only `shiver-admins` members can log in. After 5 wrong passwords in 15 minutes from one address for one username, or 20 from one address for any usernames, that address is paused for 5 minutes. These counts are apart from the terminal's, so a paused web page never stops you logging in with `sudo shiver-server-manager`. Sessions end after 10 idle minutes.
 - Showing a secret token, making a new one, deleting a server, restoring a backup, changing the vault passphrase and removing everything ask for your password again.
 - Each action runs the same command the terminal runs, logged under your name with "(web)"; its progress shows live.
 - The page refuses requests from other sites and unknown host names.
