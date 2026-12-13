@@ -317,3 +317,12 @@ Go 1.27.3's `net/http` has a race in `MaxBytesReader` that can crash an HTTP/1 s
 ### Two unit tests depended on where they ran (fixed)
 
 `TestNonLinuxOrNonRootRefused` expected a refusal that only happens when the tests aren't root, and `TestHealth` read the real free space, so both failed in a root container or on a nearly full disk. The first now skips as root; the health check reads space through `Sys.DiskSpace`, which the test harness sets to a roomy disk, and `TestHealth` checks the low-space warning with numbers of its own.
+
+### The e2e tests raced the health timer (fixed)
+
+CI stops the health and backup timers before the end-to-end tests, but `setup` (the first test)
+starts them again, and the health timer's boot delay has passed by then, so it fires at once. Its
+run holds the manager's lock, which made the next commands fail with "another run of the manager
+holds the lock", on whichever systems the run was slow. The tests now stop the timers again after
+every `setup` and wait for a run they started to finish (`quietTimers`). Admins aren't affected:
+their commands wait for the lock.
