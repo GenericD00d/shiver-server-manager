@@ -102,7 +102,8 @@ var zipName = regexp.MustCompile(`^shiver-plugin-\d+\.\d+\.\d+(-[a-zA-Z0-9-.]+)?
 func (c *Client) Latest(ctx context.Context) (Release, error) {
 	var r Release
 	if c.CacheFile != "" {
-		if b, err := os.ReadFile(c.CacheFile); err == nil && json.Unmarshal(b, &r) == nil && time.Since(r.FetchedAt) < c.CacheFor {
+		// a release cached before signatures has no SigURL: look it up again rather than refuse it
+		if b, err := os.ReadFile(c.CacheFile); err == nil && json.Unmarshal(b, &r) == nil && time.Since(r.FetchedAt) < c.CacheFor && r.SigURL != "" {
 			return r, nil
 		}
 	}

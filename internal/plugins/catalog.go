@@ -204,7 +204,8 @@ func (c *CatalogClient) Catalog(context.Context) (Catalog, error) {
 // Latest finds a plugin's latest release (cached).
 func (c *CatalogClient) Latest(ctx context.Context, e CatalogEntry) (CatalogRelease, error) {
 	cc := c.loadCache()
-	if r, ok := cc.Releases[e.ID]; ok && c.fresh(r.FetchedAt) {
+	// a release cached before signatures has no SigURL: look it up again rather than refuse it
+	if r, ok := cc.Releases[e.ID]; ok && c.fresh(r.FetchedAt) && r.SigURL != "" {
 		return r, nil
 	}
 	b, _, err := c.get(ctx, c.APIBase+"/repos/"+e.Repo+"/releases/latest", "application/vnd.github+json", 4<<20)

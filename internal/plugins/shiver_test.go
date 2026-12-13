@@ -7,13 +7,16 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GenericD00d/shiver-server-manager/internal/signing"
 	"github.com/GenericD00d/shiver-server-manager/internal/testutil"
@@ -156,5 +159,21 @@ func TestEnableInDB(t *testing.T) {
 	db2.Close()
 	if err := EnableInDB(old, ID); err == nil {
 		t.Fatal("missing columns not caught")
+	}
+}
+
+// As TestCacheFromBeforeSignaturesIsRefetched, for the companion plugin.
+func TestShiverCacheFromBeforeSignaturesIsRefetched(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"tag_name":"v0.2.7","assets":[{"name":"shiver-plugin-0.3.2.zip","browser_download_url":"%[1]s/zip"},{"name":"SHA256SUMS.txt","browser_download_url":"%[1]s/sums"},{"name":"SHA256SUMS.txt.minisig","browser_download_url":"%[1]s/sig"}]}`, srv.URL)
+	}))
+	defer srv.Close()
+	c := NewClient("test", filepath.Join(t.TempDir(), "cache.json"))
+	c.APIBase = srv.URL + "/repo"
+	old, _ := json.Marshal(Release{Tag: "v0.2.6", ZipName: "shiver-plugin-0.3.1.zip", ZipURL: srv.URL + "/zip", SumsURL: srv.URL + "/sums", FetchedAt: time.Now()})
+	os.WriteFile(c.CacheFile, old, 0o600)
+	if r, err := c.Latest(context.Background()); err != nil || r.SigURL == "" || r.Tag != "v0.2.7" {
+		t.Fatalf("still the unsigned cache: %+v %v", r, err)
 	}
 }
