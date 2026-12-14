@@ -20,8 +20,9 @@ It isn't an official Sharkord project.
 
 ## Installing
 
-Download the package for your system and processor from the releases page (the `.deb` for Ubuntu, Mint and Debian, the `.rpm` for Fedora, RHEL and its rebuilds, and openSUSE), check it against `SHA256SUMS`, and install it:
+Download the package for your system and processor from the releases page (the `.deb` for Ubuntu, Mint and Debian, the `.rpm` for Fedora, RHEL and its rebuilds, and openSUSE), check that `SHA256SUMS` carries the Shiver key's signature (`SHA256SUMS.minisig`), check the package against it, and install it:
 
+    minisign -Vm SHA256SUMS -P RWQQW6FJ8JoiH9OCzoylrzR48Teh+rcwG584ewgR/vhCwlb80ViRxFAB
     sha256sum -c --ignore-missing SHA256SUMS
     sudo apt install ./shiver-server-manager_<version>_<arch>.deb                          # Ubuntu, Mint, Debian
     sudo dnf install ./shiver-server-manager-<version>-1.<arch>.rpm                        # Fedora, RHEL, AlmaLinux, Rocky

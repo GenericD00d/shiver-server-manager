@@ -11,7 +11,7 @@ Not an official Sharkord project.
 **This project is vibecoded.** Almost all of it was written by an LLM working from one person's direction, review and bug reports.
 
 - **No independent security audit has been done.** It runs as root, and holds each server's owner token, its data-folder key and its backups. Read the code before you trust a machine to it. Its internal reviews are listed in [SECURITY.md](SECURITY.md#review-history); they are not an outside audit.
-- **The packages are unsigned.** Self-update checks a package against the `SHA256SUMS` published in the same release, which catches a damaged download but not a compromised GitHub account. Signing is planned ([RELEASING.md](RELEASING.md#keys)).
+- **The packages themselves aren't signed**, so openSUSE needs `--allow-unsigned-rpm`. Each release's `SHA256SUMS` is signed with the Shiver key, and self-update refuses a package that doesn't match a signed checksum. The first package you install by hand is checked only if you verify it yourself ([RELEASING.md](RELEASING.md#verifying-a-release)).
 - It is early software. Expect rough edges, and expect things to change.
 
 It is offered as-is.
