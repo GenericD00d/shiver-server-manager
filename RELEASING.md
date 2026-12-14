@@ -85,6 +85,7 @@ asset doesn't change the release. Until then those plugins can't be installed or
 Before announcing it, download the release's files and check them:
 
 ```bash
+minisign -Vm SHA256SUMS -P RWQQW6FJ8JoiH9OCzoylrzR48Teh+rcwG584ewgR/vhCwlb80ViRxFAB   # signed with the Shiver key
 sha256sum -c SHA256SUMS
 dpkg-deb --field shiver-server-manager_<version>_amd64.deb Version   # the tag, without the v
 rpm -qp --queryformat '%{VERSION}\n' shiver-server-manager-<version>-1.x86_64.rpm
