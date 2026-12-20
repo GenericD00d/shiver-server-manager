@@ -119,11 +119,16 @@ func TestInstallAndUpdateShiver(t *testing.T) {
 
 func pluginTarGz(t *testing.T, id, version string) string {
 	t.Helper()
+	return pluginTarGzSDK(t, id, version, 2)
+}
+
+func pluginTarGzSDK(t *testing.T, id, version string, sdk int) string {
+	t.Helper()
 	var buf bytes.Buffer
 	gw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gw)
 	for _, f := range [][2]string{
-		{id + "/manifest.json", fmt.Sprintf(`{"id":%q,"name":"Music bot","author":"x","description":"x","version":%q,"sdkVersion":2}`, id, version)},
+		{id + "/manifest.json", fmt.Sprintf(`{"id":%q,"name":"Music bot","author":"x","description":"x","version":%q,"sdkVersion":%d}`, id, version, sdk)},
 		{id + "/server/index.js", "//"},
 		{id + "/client/index.js", "//"},
 	} {
@@ -173,5 +178,76 @@ func TestInstallPluginFile(t *testing.T) {
 	}
 	if _, _, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGz(t, "Bad..Id", "1.0.0")); err == nil {
 		t.Fatal("a bad id was installed")
+	}
+}
+
+// TestPluginSDKChange walks a server across Sharkord's plugin SDK 2 to 3
+// change (0.0.35): a plugin built for the next SDK is refused before
+// anything changes, plugins left on the old SDK are named, and a plugin
+// Sharkord says nothing about is reported as possibly switched off.
+func TestPluginSDKChange(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	h.s.Paths.HealthFile = filepath.Join(h.root, "health.json")
+	if err := h.s.Create(ctx, req("chat-a")); err != nil {
+		t.Fatal(err)
+	}
+	journal := "[info] Plugin loaded: music-bot@v1.0.0 by x"
+	h.s.PluginLog = func(context.Context, string, time.Time) (string, error) { return journal, nil }
+	inst := h.s.St.Instances["chat-a"]
+	if _, _, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGz(t, "music-bot", "1.0.0")); err != nil {
+		t.Fatal(err)
+	}
+	if p := h.s.IncompatiblePlugins("chat-a"); len(p) != 0 {
+		t.Fatalf("%+v", p)
+	}
+	backups, _ := h.s.Backups("chat-a")
+
+	// A release built for SDK 3 on a Sharkord that speaks 2: refused, with
+	// what to do, before the server is backed up or stopped.
+	_, _, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGzSDK(t, "music-bot", "2.0.0", 3))
+	if err == nil || !strings.Contains(err.Error(), "update the server to a newer Sharkord first") {
+		t.Fatalf("%v", err)
+	}
+	if got, _ := plugins.InstalledPlugin(inst.DataPath, "music-bot"); got.Version != "1.0.0" {
+		t.Fatalf("%+v", got)
+	}
+	if after, _ := h.s.Backups("chat-a"); len(after) != len(backups) {
+		t.Fatal("a refused plugin still backed the server up")
+	}
+
+	// The server moves to 0.0.35: the SDK 2 copy is named, here and in the
+	// health check, and an SDK 2 release is refused.
+	inst.SharkordVersion = "0.0.35"
+	p := h.s.IncompatiblePlugins("chat-a")
+	if len(p) != 1 || p[0].Plugin != "music-bot" || !strings.Contains(p[0].Message, "built for SDK 3") {
+		t.Fatalf("%+v", p)
+	}
+	rep, _, _ := h.s.Health(ctx, HealthOpts{})
+	if !strings.Contains(keys(rep.Notices), "plugin-sdk:chat-a:music-bot") {
+		t.Fatalf("no plugin SDK notice in %s", keys(rep.Notices))
+	}
+	if _, _, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGz(t, "music-bot", "1.0.1")); err == nil || !strings.Contains(err.Error(), "built for SDK 3") {
+		t.Fatalf("%v", err)
+	}
+
+	// The SDK 3 release goes in and the notice clears.
+	journal = "[info] Plugin loaded: music-bot@v2.0.0 by x"
+	_, note, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGzSDK(t, "music-bot", "2.0.0", 3))
+	if err != nil || note != "" {
+		t.Fatalf("%q %v", note, err)
+	}
+	if p := h.s.IncompatiblePlugins("chat-a"); len(p) != 0 {
+		t.Fatalf("%+v", p)
+	}
+
+	// Sharkord says nothing: the plugin is switched off (0.0.35 switches off
+	// a plugin whose access an admin had changed), which the admin is told.
+	defer func(d time.Duration) { pluginLoadWait = d }(pluginLoadWait)
+	pluginLoadWait = 0
+	journal = ""
+	_, note, err = h.s.InstallPluginFile(ctx, "chat-a", pluginTarGzSDK(t, "music-bot", "2.0.1", 3))
+	if err != nil || !strings.Contains(note, "may be switched off") {
+		t.Fatalf("%q %v", note, err)
 	}
 }

@@ -199,4 +199,16 @@ func TestManifestValid(t *testing.T) {
 			t.Errorf("%q sdk %d: %v", tc.id, tc.sdk, got)
 		}
 	}
+	// Across an SDK change, the refusal says which side has to move.
+	m := Manifest{ID: "music-bot", Version: "1.0.0", SDKVersion: 2}
+	if p := m.SDKProblem(2); p != "" {
+		t.Errorf("same SDK: %q", p)
+	}
+	if err := m.Valid(3); err == nil || !strings.Contains(err.Error(), "needs a release of the plugin built for SDK 3") {
+		t.Errorf("older plugin: %v", err)
+	}
+	m.SDKVersion = 3
+	if err := m.Valid(2); err == nil || !strings.Contains(err.Error(), "update the server to a newer Sharkord first") {
+		t.Errorf("newer plugin: %v", err)
+	}
 }

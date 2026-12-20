@@ -62,9 +62,24 @@ func (m Manifest) Valid(sdk int) error {
 	case !versionRE.MatchString(m.Version):
 		return fmt.Errorf("the plugin's version %q isn't valid", m.Version)
 	case m.SDKVersion != sdk:
-		return fmt.Errorf("the plugin %s needs plugin SDK %d, but the server's Sharkord speaks SDK %d", m.ID, m.SDKVersion, sdk)
+		return errors.New(m.SDKProblem(sdk))
 	}
 	return nil
+}
+
+// SDKProblem says why Sharkord speaking plugin SDK sdk won't load this
+// plugin, and what the admin can do about it; "" when it will. Sharkord
+// accepts only its own SDK, so a plugin is either too old for the server or
+// too new.
+func (m Manifest) SDKProblem(sdk int) string {
+	switch {
+	case m.SDKVersion == sdk:
+		return ""
+	case m.SDKVersion > sdk:
+		return fmt.Sprintf("the plugin %s %s is built for plugin SDK %d, but the server's Sharkord speaks SDK %d: update the server to a newer Sharkord first (instance update)", m.ID, m.Version, m.SDKVersion, sdk)
+	default:
+		return fmt.Sprintf("the plugin %s %s is built for plugin SDK %d, but the server's Sharkord speaks SDK %d: it needs a release of the plugin built for SDK %d (if there isn't one yet, wait for it)", m.ID, m.Version, m.SDKVersion, sdk, sdk)
+	}
 }
 
 // Release is the latest Shiver release's plugin.
