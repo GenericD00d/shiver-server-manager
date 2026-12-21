@@ -142,7 +142,12 @@ resumed.
 3. The server is backed up and stopped. The plugin folder is swapped in and given to the server's
    user, walking it through an `os.Root` and refusing any link. On a first install, plugins are
    switched on in Sharkord's database, as the server's own user (`internal-enable-plugins`).
-4. The server is started. If Sharkord doesn't log the plugin as loaded, the old copy goes back.
+4. The server is started. If Sharkord logs that it couldn't load the plugin, the old copy goes back;
+   if it says nothing within 30 seconds, the plugin is switched off, and the admin is told.
+
+`Sys.IncompatiblePlugins` lists a server's installed plugins built for another plugin SDK than its
+Sharkord's (`Manifest.SDKProblem`). Sharkord starts without them, so `instance update` and `import`
+name them afterwards and the health check warns about them.
 
 ## Contracts
 

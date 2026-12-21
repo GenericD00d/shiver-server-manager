@@ -43,6 +43,12 @@ var Tested = []TestedVersion{
 		"sharkord-linux-x64":   "87ae59bf1e9bca56eb5f593c4b2ecc622f8b23ed1d24a60ca5a9bbd7ba0b864a",
 		"sharkord-linux-arm64": "b5db50917d6fe5153e10568cc9a5212541dbf91a3f5a7f8616ee1752579fe968",
 	}},
+	// Plugin SDK 3: Sharkord refuses a plugin built for SDK 2, and older
+	// Sharkord refuses one built for SDK 3.
+	{Version: "0.0.35", PluginSDK: 3, DBSwitches: true, SHA256: map[string]string{
+		"sharkord-linux-x64":   "54682085034cf36d697cd879a83c29951cfbd0252ecb5e0ca948b0805c9da1a2",
+		"sharkord-linux-arm64": "2dd3a329016c5196edf4c7a14a55f4d24ebf28e45b19526ccf97c06a067bf187",
+	}},
 }
 
 // LatestTested is the newest version on the list.

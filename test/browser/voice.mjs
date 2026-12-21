@@ -51,6 +51,10 @@ const join = async (name) => {
   await page.getByTestId('connect-identity-input').fill(name);
   await page.getByTestId('connect-password-input').fill('Voice-test-passw0rd');
   await page.getByTestId('connect-button').click();
+  // Sharkord 0.0.35 shows a new account its recovery code once, before the server.
+  const saved = page.getByRole('button', { name: "I've saved it", exact: true });
+  await saved.or(page.getByTestId('server-view')).first().waitFor({ timeout: 60_000 });
+  if (await saved.isVisible()) await saved.click();
   await page.getByTestId('server-view').waitFor({ timeout: 60_000 });
   // New members get a "Welcome" profile dialog first.
   const skip = page.getByRole('button', { name: 'Skip', exact: true });

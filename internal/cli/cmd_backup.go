@@ -286,6 +286,7 @@ func (a *App) importCmd() *cobra.Command {
 						return err
 					}
 					a.say("✓ %s is imported and running. Point %s at this server (see Help, \"Point a domain at the server\"); members keep their accounts.", r.ID, r.Domain)
+					a.warnIncompatiblePlugins(s, r.ID)
 					return nil
 				})
 			})
@@ -359,7 +360,7 @@ func (a *App) instanceUpdate() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "update <id>",
 		Short: "Update a server to a newer Sharkord release",
-		Long:  "Backs up the server, switches it to the new version and restarts it. If it doesn't answer within 90 seconds, it goes back to the old version with the database from that backup.",
+		Long:  "Backs up the server, switches it to the new version and restarts it. If it doesn't answer within 90 seconds, it goes back to the old version with the database from that backup. Afterwards it names any plugin the new version won't load because it was built for another plugin SDK.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.withOps(state.Exclusive, func(s *ops.Sys) error {
@@ -368,7 +369,13 @@ func (a *App) instanceUpdate() *cobra.Command {
 					return err
 				}
 				defer s.Forget()
-				return a.logged("instance update", args[0], func() error { return s.Update(cmd.Context(), args[0], version) })
+				return a.logged("instance update", args[0], func() error {
+					if err := s.Update(cmd.Context(), args[0], version); err != nil {
+						return err
+					}
+					a.warnIncompatiblePlugins(s, args[0])
+					return nil
+				})
 			})
 		},
 	}
@@ -387,5 +394,14 @@ func (a *App) internalVacuumCmd() *cobra.Command {
 			}
 			return backup.Vacuum(args[0], args[1])
 		},
+	}
+}
+
+// warnIncompatiblePlugins tells the admin which of a server's plugins its
+// Sharkord won't load, after an update or import moved it to a Sharkord with
+// another plugin SDK. The server runs without them, so it isn't an error.
+func (a *App) warnIncompatiblePlugins(s *ops.Sys, id string) {
+	for _, p := range s.IncompatiblePlugins(id) {
+		a.warn("%s", p.Message)
 	}
 }

@@ -136,6 +136,11 @@ func (s *Sys) Health(ctx context.Context, o HealthOpts) (rep Report, appeared, c
 				add("warning", "container-full:"+id, id, "%s's encrypted container is %d%% full; a full container stops Sharkord saving messages. Grow it with: instance grow %s --size <GiB>", id, used*100/total, id)
 			}
 		}
+		if !locked {
+			for _, p := range s.IncompatiblePlugins(id) {
+				add("warning", "plugin-sdk:"+id+":"+p.Plugin, id, "%s", p.Message)
+			}
+		}
 		// Certificate.
 		if c, err := s.Caddy.CertStatus(s.Issuer(inst), inst.Domain, s.Now()); err == nil {
 			switch {

@@ -124,6 +124,31 @@ func (s *Sys) InstallPluginFile(ctx context.Context, id, file string) (plugins.M
 	return m, note, err
 }
 
+// PluginProblem is an installed plugin the instance's Sharkord won't load.
+type PluginProblem struct {
+	Plugin  string `json:"plugin"`
+	Message string `json:"message"`
+}
+
+// IncompatiblePlugins lists the plugins installed on an instance that were
+// built for another plugin SDK than its Sharkord's. Sharkord refuses them at
+// load and starts without them, so a server updated across an SDK change,
+// or given data from an older one, is healthy but missing its plugins.
+func (s *Sys) IncompatiblePlugins(id string) []PluginProblem {
+	inst, ok := s.St.Instances[id]
+	if !ok {
+		return nil
+	}
+	sdk := sharkord.FactsFor(inst.SharkordVersion).PluginSDK
+	var out []PluginProblem
+	for _, m := range plugins.List(inst.DataPath) {
+		if p := m.SDKProblem(sdk); p != "" {
+			out = append(out, PluginProblem{Plugin: m.ID, Message: fmt.Sprintf("%s runs Sharkord %s, which won't load %s; %s", id, inst.SharkordVersion, m.ID, p)})
+		}
+	}
+	return out
+}
+
 // Plugins lists the plugins installed on an instance.
 func (s *Sys) Plugins(id string) ([]plugins.Manifest, error) {
 	inst, err := s.Instance(id)
@@ -183,6 +208,7 @@ func (s *Sys) swapPlugins(ctx context.Context, id string, inst *state.Instance, 
 		old            string
 		hadOld         bool
 		currentVersion string
+		noted          bool // the admin was already told to switch it on
 	}
 	var swapped []swap
 	putBack := func(cause error) error {
@@ -260,9 +286,11 @@ func (s *Sys) swapPlugins(ctx context.Context, id string, inst *state.Instance, 
 			if tested.DBSwitches {
 				if err := s.AsInstance(ctx, uid, gid, "", "internal-enable-plugins", sharkord.DBPath(inst.DataPath), m.ID); err != nil {
 					notes = append(notes, fmt.Sprintf("couldn't switch plugins on (%v): in Sharkord, switch on plugins in the server settings, then %s under Settings -> Plugins", err, name))
+					swapped[len(swapped)-1].noted = true
 				}
 			} else {
 				notes = append(notes, fmt.Sprintf("in Sharkord, switch on plugins in the server settings, then %s under Settings -> Plugins", name))
+				swapped[len(swapped)-1].noted = true
 			}
 		}
 	}
@@ -275,43 +303,54 @@ func (s *Sys) swapPlugins(ctx context.Context, id string, inst *state.Instance, 
 		return nil, putBack(err)
 	}
 	for _, w := range swapped {
-		if err := s.waitPluginLoaded(ctx, unit, w.m.ID, w.m.Version, since); err != nil {
+		loaded, err := s.waitPluginLoaded(ctx, unit, w.m.ID, w.m.Version, since)
+		if err != nil {
 			return nil, putBack(fmt.Errorf("%s: %w", w.name, err))
+		}
+		// Sharkord skips a switched-off plugin without a word: plugins off on
+		// an untested version, or a plugin Sharkord switched off itself (0.0.35
+		// does, for plugins whose command, action or route access an admin had
+		// changed, until an admin reviews it).
+		if !loaded && !w.noted {
+			notes = append(notes, fmt.Sprintf("Sharkord didn't report loading %s, so it may be switched off: check Settings -> Plugins in Sharkord", w.name))
 		}
 	}
 	return notes, nil
 }
 
+// pluginLoadWait is how long Sharkord has to say it loaded a plugin.
+var pluginLoadWait = 30 * time.Second
+
 // waitPluginLoaded reads the journal since the start for Sharkord's verdict
-// on the plugin.
-func (s *Sys) waitPluginLoaded(ctx context.Context, unit, pluginID, version string, since time.Time) error {
+// on the plugin: loaded, failed (an error), or nothing said within
+// pluginLoadWait (false).
+func (s *Sys) waitPluginLoaded(ctx context.Context, unit, pluginID, version string, since time.Time) (bool, error) {
 	if s.PluginLog == nil {
-		return nil
+		return true, nil
 	}
 	loaded := "Plugin loaded: " + pluginID + "@v" + version
 	failed := "Failed to load plugin " + pluginID + ":"
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(pluginLoadWait)
 	for {
 		out, err := s.PluginLog(ctx, unit, since)
 		if err != nil {
-			return err
+			return false, err
 		}
 		for _, line := range strings.Split(out, "\n") {
 			if strings.Contains(line, failed) {
-				return fmt.Errorf("Sharkord couldn't load the plugin: %s", strings.TrimSpace(line[strings.Index(line, failed):]))
+				return false, fmt.Errorf("Sharkord couldn't load the plugin: %s", strings.TrimSpace(line[strings.Index(line, failed):]))
 			}
 			if strings.Contains(line, loaded) {
-				return nil
+				return true, nil
 			}
 		}
 		if time.Now().After(deadline) {
-			// Plugins switched off (on an untested version): nothing loads, and
-			// that's not a failure of the plugin.
-			return nil
+			// Switched off: nothing loads, and that's not a failure of the plugin.
+			return false, nil
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return false, ctx.Err()
 		case <-time.After(time.Second):
 		}
 	}

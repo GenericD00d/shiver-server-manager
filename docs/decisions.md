@@ -243,6 +243,47 @@ it is looked up again instead of refused as unsigned.
 
 Compared with v0.0.33: `PLUGIN_SDK_VERSION` is still 2 (the SDK gained a slot beside channel names); env names, data paths, `/healthz`, the first-start token output, the token hash, the plugin log lines and the release assets are the same, and there are no database migrations. mediasoup is unchanged and there is still no signal handler, so `KillSignal=SIGHUP` still applies. Its server changes are security fixes (role and channel permission checks, the media proxy's SSRF, OIDC linking, secret plugin settings in the log). Both Linux builds' SHA-256 were taken from `release.json` and matched the downloaded files. The end-to-end tests move to 0.0.34.
 
+## 2026-12-20: Verified against Sharkord v0.0.35, the first plugin SDK change
+
+Compared with v0.0.34, from the source and the x64 build run by hand (as root, outside systemd):
+
+- **`PLUGIN_SDK_VERSION` is 3**, still an exact match: 0.0.35 logs `Failed to load plugin <id>: This
+  plugin was built for SDK v2, but this server runs SDK v3. ...` and starts without it; 0.0.34 and
+  older refuse SDK 3 the same way. The plugin log lines are otherwise the same.
+- **Database switches still work:** `settings.enable_plugins` and `plugin_data (plugin_id, enabled,
+  settings)` are unchanged, and switching a plugin on in Settings does nothing more than set
+  `enabled` before loading it. A plugin switched on with `EnableInDB` while stopped loaded on start.
+- **Migrations 0045 to 0053.** 0046 switches off every plugin with a row in `plugin_capabilities`
+  for a command, action or route (an admin had changed who may use it) and deletes those rows, so
+  the admin reviews the plugin's new permission keys before switching it back on. The manager
+  switches plugins on only on a first install, so it leaves these off; it now says a plugin may be
+  switched off when Sharkord says nothing about it after an install, since a switched-off plugin is
+  skipped without a word (at debug level). Run for real: a 0.0.34 database with two SDK 2 plugins,
+  one with an action override, started on 0.0.35: `/healthz` answered, one plugin failed to load
+  on its SDK, the other was off. The rest add plugin DMs, indexes, `messages.command_plugin_id`,
+  password recovery codes and two permission grants; an update that doesn't start still rolls back
+  to the pre-update backup.
+- **The same:** env names (`config.ts` and `utils/env.ts` unchanged), data paths (`helpers/paths.ts`
+  unchanged; the folder holds the same entries), `/healthz` (`{"status":"ok",...}`), the
+  first-start output (`FirstStart` captured the token and `CheckToken` matched it in
+  `settings.secret_token`), and the release assets and `release.json`. New: `POST /reset-password`
+  and recovery codes, which the manager doesn't use.
+- **Stop:** still no signal handler and mediasoup is unchanged; SIGTERM was ignored for 15 seconds
+  until stopped by hand, SIGHUP stopped it and its mediasoup worker in under 2 seconds, so
+  `KillSignal=SIGHUP` still applies.
+
+Both Linux builds' SHA-256 were taken from `release.json` and matched the downloaded files. The
+end-to-end tests move to 0.0.35; `TestE2EShiver` installs Shiver's latest release, so it needs a
+Shiver release with the plugin built for SDK 3.
+
+**The cutover:** the manager installs a plugin only when its manifest's SDK matches the server's
+(`FactsFor`), so on 0.0.35 a plugin is refused before anything changes until its release built for
+SDK 3 is out, and on 0.0.34 a release built for SDK 3 is refused with "update Sharkord first". A
+server updated to 0.0.35 keeps its SDK 2 plugins, which Sharkord won't load: the update still
+succeeds, since the server itself is healthy and members can still talk, and `instance update`,
+`import` and the health check name the plugins. Refusing the update instead would hold back
+Sharkord's security fixes until every plugin had a new release.
+
 ## Open items
 
 - **Report to Sharkord that 0.0.31 and newer ignore SIGTERM and SIGINT** (2026-12-04 below), with

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Sharkord 0.0.35 is on the tested list, pinned for both Linux builds, and is the default for new
+  servers. It speaks plugin SDK 3 and loads no plugin built for SDK 2, so on 0.0.35 the manager
+  installs only plugin releases built for SDK 3, and on 0.0.34 and older only those built for SDK 2.
+  Update a server's Sharkord first, then its plugins once releases built for SDK 3 are out.
+- A plugin built for another plugin SDK is refused with what to do: update Sharkord first, or wait
+  for a release of the plugin built for the server's SDK.
+- `instance update` and `import` name the plugins the server's new Sharkord won't load, and the
+  health check warns about them until they're updated.
+- When Sharkord doesn't report loading a plugin after an install, the manager says it may be
+  switched off, instead of reporting it running. Sharkord 0.0.35 switches off plugins whose
+  command, action or route access an admin had changed, until an admin reviews them.
+
 ## 0.4.1 (2026-12-13)
 
 ### Changed

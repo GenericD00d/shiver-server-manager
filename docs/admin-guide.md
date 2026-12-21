@@ -94,7 +94,7 @@ That puts a root-level control panel on the internet behind your OS password, so
 | Start, Stop, Restart | One server or all. A server you stop stays stopped: repair and the health check leave it alone. |
 | Change settings | Sharkord's environment settings (bitrate, origins, proxies, single sign-on...). The server restarts; if it doesn't come back, the old settings are put back. Community settings (name, roles, channels, invites) stay in Sharkord's own admin screens. |
 | Show logs | The service's journal and Sharkord's `error.log`. |
-| Update Sharkord | Backs up, switches to the Sharkord release you pick (the newest by default) and restarts; if it doesn't answer within 90 seconds, goes back with the database from that backup. |
+| Update Sharkord | Backs up, switches to the Sharkord release you pick (the newest by default) and restarts; if it doesn't answer within 90 seconds, goes back with the database from that backup. Afterwards it names any plugin the new release won't load because it was built for another plugin SDK (see "Plugin SDK changes"). |
 | Back up now / Restore a backup | See "Backups" below. |
 | Change domain | Sets up the new domain and certificate first, then retires the old one. Members need the new address. |
 | Limit memory and CPU | Caps one server so it can't slow the others. |
@@ -147,13 +147,28 @@ Install or Update fetches the plugin's latest release, checks it against the che
 
 The older `shiver install`, `shiver update` and `shiver status` commands still work for Shiver itself.
 
+### Plugin SDK changes
+
+Each Sharkord release loads only plugins built for its own plugin SDK: 0.0.34 and older speak SDK 2,
+0.0.35 speaks SDK 3. The manager refuses a plugin built for another SDK before it changes anything,
+and says which side has to move: update the server's Sharkord first, or wait for a release of the
+plugin built for the server's SDK. A server updated to a Sharkord with a new SDK keeps running, but
+without the plugins built for the old one; `instance update` names them, and the health check warns
+about them until they're updated (`plugin add <id> <plugin>`, or `shiver update <id>`). Update
+Sharkord first, then the plugins, once releases built for the new SDK are out.
+
+Sharkord 0.0.35 also switches off, on its first start, any plugin whose command, action or route
+access an admin had changed, so the access can be reviewed. The manager leaves it off; switch it
+back on in Sharkord's Settings > Plugins. When Sharkord doesn't report loading a plugin after an
+install, the manager says it may be switched off.
+
 
 ## Other plugins
 
 Servers > (a server's menu) > Install a plugin from a file uploads a Sharkord plugin as a .zip or .tar (.tar.gz, .tar.zst) and installs it the same way as Shiver: the archive must hold manifest.json, server/index.js and client/index.js (at the top or in one folder) and speak the plugin SDK of the server's Sharkord; the server is backed up, the plugin is swapped in while it's stopped and switched on, and if Sharkord can't load it the previous copy goes back. From the terminal: `plugin install <id> <file>`; `plugin list` shows what each server has. Only install plugins you trust: they run inside Sharkord with access to its data. Remove one in Sharkord's own Settings > Plugins.
 ## Health check and repair
 
-The health check runs every 5 minutes and from System > Health check: servers running and answering, encrypted servers waiting to be unlocked, container use, certificates (including renewals failing) and the self-signed root's expiry, the public address (when it changes, every server is restarted to announce the new one), firewall rules, site files, Caddy, free space and missing drives, and new Sharkord and Shiver versions. Set `health alerts --webhook <url>` or `--email-to ... --smtp host:port` to be told when problems appear and clear.
+The health check runs every 5 minutes and from System > Health check: servers running and answering, encrypted servers waiting to be unlocked, container use, certificates (including renewals failing) and the self-signed root's expiry, the public address (when it changes, every server is restarted to announce the new one), firewall rules, site files, Caddy, free space and missing drives, plugins the server's Sharkord won't load (built for another plugin SDK), and new Sharkord and Shiver versions. Set `health alerts --webhook <url>` or `--email-to ... --smtp host:port` to be told when problems appear and clear.
 
 **Repair** makes the system match the manager's records: it finishes interrupted creates, deletes and other operations, redoes anything missing (files, service, firewall rules, site files), restarts servers that stopped unexpectedly, and offers to remove leftovers that belong to no server. It never recreates a missing data folder, and only removes one when you answer yes.
 
