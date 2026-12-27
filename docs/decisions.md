@@ -284,6 +284,21 @@ succeeds, since the server itself is healthy and members can still talk, and `in
 `import` and the health check name the plugins. Refusing the update instead would hold back
 Sharkord's security fixes until every plugin had a new release.
 
+## 2026-12-27: The manager no longer refuses a plugin for its plugin SDK
+
+This replaces "The cutover" above. The manager took a plugin only when its manifest's SDK matched
+the one it had on file for the server's Sharkord. For a Sharkord newer than `tested.go` that is a
+guess from the newest entry, and it was wrong: 0.4.1 took 0.0.35 for SDK 2, refused every plugin
+built for SDK 3, and said the server spoke SDK 2.
+
+Sharkord makes the same check itself when it loads a plugin, and is always right about it. So the
+manager installs any plugin, and when Sharkord logs that it couldn't load it, passes on the reason
+and puts the previous copy back, as for any other failure to load. A mismatch now costs a backup
+and a restart before it's refused.
+
+The warnings about installed plugins the server's Sharkord won't load stay, since they stop
+nothing, but only for versions on the tested list, whose SDK is known.
+
 ## Open items
 
 - **Report to Sharkord that 0.0.31 and newer ignore SIGTERM and SIGINT** (2026-12-04 below), with

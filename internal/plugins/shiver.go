@@ -42,27 +42,25 @@ type Manifest struct {
 
 var versionRE = regexp.MustCompile(`^\d+\.\d+\.\d+(-[a-zA-Z0-9-.]+)?$`)
 
-// Check verifies a manifest is Shiver's and speaks sdk.
-func (m Manifest) Check(sdk int) error {
+// Check verifies a manifest is Shiver's and valid.
+func (m Manifest) Check() error {
 	if m.ID != ID {
 		return fmt.Errorf("the plugin's id is %q, not %q", m.ID, ID)
 	}
-	return m.Valid(sdk)
+	return m.Valid()
 }
 
 // idRE: a plugin ID is also its folder's name under plugins/.
 var idRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
-// Valid verifies any plugin's manifest: a safe ID, a version, and the SDK
-// the server's Sharkord speaks.
-func (m Manifest) Valid(sdk int) error {
+// Valid verifies any plugin's manifest: a safe ID and a version. It leaves the
+// plugin SDK to Sharkord, which knows for certain what it can load.
+func (m Manifest) Valid() error {
 	switch {
 	case !idRE.MatchString(m.ID) || strings.Contains(m.ID, ".."):
 		return fmt.Errorf("the plugin's id %q isn't valid (lowercase letters, digits, dots, dashes and underscores)", m.ID)
 	case !versionRE.MatchString(m.Version):
 		return fmt.Errorf("the plugin's version %q isn't valid", m.Version)
-	case m.SDKVersion != sdk:
-		return errors.New(m.SDKProblem(sdk))
 	}
 	return nil
 }

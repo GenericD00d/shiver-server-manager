@@ -122,7 +122,7 @@ func (s *Sys) InstallFromCatalog(ctx context.Context, id string, pluginIDs ...st
 		if m.ID != e.ID {
 			return nil, nil, fmt.Errorf("%s's release holds the plugin %q, not %q", e.Name, m.ID, e.ID)
 		}
-		if err := m.Valid(tested.PluginSDK); err != nil {
+		if err := m.Valid(); err != nil {
 			return nil, nil, err
 		}
 		all = append(all, staged{root, m})

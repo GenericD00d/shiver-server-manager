@@ -92,7 +92,7 @@ func (s *Sys) InstallShiver(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := m.Check(tested.PluginSDK); err != nil {
+	if err := m.Check(); err != nil {
 		return "", err
 	}
 	return s.swapPlugin(ctx, id, inst, tested, staging, root, m)
@@ -117,7 +117,7 @@ func (s *Sys) InstallPluginFile(ctx context.Context, id, file string) (plugins.M
 	if err != nil {
 		return m, "", err
 	}
-	if err := m.Valid(tested.PluginSDK); err != nil {
+	if err := m.Valid(); err != nil {
 		return m, "", err
 	}
 	note, err := s.swapPlugin(ctx, id, inst, tested, staging, root, m)
@@ -133,16 +133,20 @@ type PluginProblem struct {
 // IncompatiblePlugins lists the plugins installed on an instance that were
 // built for another plugin SDK than its Sharkord's. Sharkord refuses them at
 // load and starts without them, so a server updated across an SDK change,
-// or given data from an older one, is healthy but missing its plugins.
+// or given data from an older one, is healthy but missing its plugins. It says
+// nothing about a Sharkord that wasn't checked by hand, whose SDK is a guess.
 func (s *Sys) IncompatiblePlugins(id string) []PluginProblem {
 	inst, ok := s.St.Instances[id]
 	if !ok {
 		return nil
 	}
-	sdk := sharkord.FactsFor(inst.SharkordVersion).PluginSDK
+	checked, ok := sharkord.FindTested(inst.SharkordVersion)
+	if !ok {
+		return nil
+	}
 	var out []PluginProblem
 	for _, m := range plugins.List(inst.DataPath) {
-		if p := m.SDKProblem(sdk); p != "" {
+		if p := m.SDKProblem(checked.PluginSDK); p != "" {
 			out = append(out, PluginProblem{Plugin: m.ID, Message: fmt.Sprintf("%s runs Sharkord %s, which won't load %s; %s", id, inst.SharkordVersion, m.ID, p)})
 		}
 	}

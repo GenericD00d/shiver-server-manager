@@ -107,8 +107,8 @@ func TestUnpackFileFormats(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if m.ID != "music-bot" || m.Valid(2) != nil {
-				t.Fatalf("%+v %v", m, m.Valid(2))
+			if m.ID != "music-bot" || m.Valid() != nil {
+				t.Fatalf("%+v %v", m, m.Valid())
 			}
 			if runtime.GOOS != "windows" {
 				fi, err := os.Stat(filepath.Join(root, "bin", "helper"))
@@ -183,32 +183,35 @@ func TestUnpackDoesNotFollowSymlinksInDest(t *testing.T) {
 func TestManifestValid(t *testing.T) {
 	for _, tc := range []struct {
 		id   string
-		sdk  int
 		want bool
 	}{
-		{"music-bot", 2, true},
-		{"a.b_c-1", 2, true},
-		{"../x", 2, false},
-		{"Music", 2, false},
-		{"", 2, false},
-		{"a..b", 2, false},
-		{"music-bot", 1, false},
+		{"music-bot", true},
+		{"a.b_c-1", true},
+		{"../x", false},
+		{"Music", false},
+		{"", false},
+		{"a..b", false},
 	} {
-		m := Manifest{ID: tc.id, Version: "1.0.0", SDKVersion: 2}
-		if got := m.Valid(tc.sdk) == nil; got != tc.want {
-			t.Errorf("%q sdk %d: %v", tc.id, tc.sdk, got)
+		// Any plugin SDK will do: Sharkord decides what it can load.
+		for _, sdk := range []int{0, 2, 3, 99} {
+			m := Manifest{ID: tc.id, Version: "1.0.0", SDKVersion: sdk}
+			if got := m.Valid() == nil; got != tc.want {
+				t.Errorf("%q sdk %d: %v", tc.id, sdk, got)
+			}
 		}
 	}
-	// Across an SDK change, the refusal says which side has to move.
+}
+
+func TestSDKProblem(t *testing.T) {
 	m := Manifest{ID: "music-bot", Version: "1.0.0", SDKVersion: 2}
 	if p := m.SDKProblem(2); p != "" {
 		t.Errorf("same SDK: %q", p)
 	}
-	if err := m.Valid(3); err == nil || !strings.Contains(err.Error(), "needs a release of the plugin built for SDK 3") {
-		t.Errorf("older plugin: %v", err)
+	if p := m.SDKProblem(3); !strings.Contains(p, "needs a release of the plugin built for SDK 3") {
+		t.Errorf("older plugin: %q", p)
 	}
 	m.SDKVersion = 3
-	if err := m.Valid(2); err == nil || !strings.Contains(err.Error(), "update the server to a newer Sharkord first") {
-		t.Errorf("newer plugin: %v", err)
+	if p := m.SDKProblem(2); !strings.Contains(p, "update the server to a newer Sharkord first") {
+		t.Errorf("newer plugin: %q", p)
 	}
 }

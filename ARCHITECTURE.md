@@ -138,7 +138,7 @@ resumed.
 1. The release is found from `plugins.json`, or from Shiver's latest release for the companion
    plugin. The archive is downloaded and checked against its release's checksums.
 2. The archive is unpacked into a root-owned staging folder through an `os.Root`, and its manifest
-   checked against the server's plugin SDK (`sharkord.FactsFor`).
+   checked for a safe id and a version. Its plugin SDK isn't checked: Sharkord decides in step 4.
 3. The server is backed up and stopped. The plugin folder is swapped in and given to the server's
    user, walking it through an `os.Root` and refusing any link. On a first install, plugins are
    switched on in Sharkord's database, as the server's own user (`internal-enable-plugins`).
@@ -147,7 +147,8 @@ resumed.
 
 `Sys.IncompatiblePlugins` lists a server's installed plugins built for another plugin SDK than its
 Sharkord's (`Manifest.SDKProblem`). Sharkord starts without them, so `instance update` and `import`
-name them afterwards and the health check warns about them.
+name them afterwards and the health check warns about them. It covers only the Sharkord versions in
+`internal/sharkord/tested.go`, since the SDK of any other is a guess.
 
 ## Contracts
 

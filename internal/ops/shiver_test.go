@@ -182,9 +182,10 @@ func TestInstallPluginFile(t *testing.T) {
 }
 
 // TestPluginSDKChange walks a server across Sharkord's plugin SDK 2 to 3
-// change (0.0.35): a plugin built for the next SDK is refused before
-// anything changes, plugins left on the old SDK are named, and a plugin
-// Sharkord says nothing about is reported as possibly switched off.
+// change (0.0.35): the manager never refuses a plugin for its SDK, Sharkord's
+// own refusal puts the previous copy back, plugins left on the old SDK are
+// named, and a plugin Sharkord says nothing about is reported as possibly
+// switched off.
 func TestPluginSDKChange(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
@@ -201,23 +202,20 @@ func TestPluginSDKChange(t *testing.T) {
 	if p := h.s.IncompatiblePlugins("chat-a"); len(p) != 0 {
 		t.Fatalf("%+v", p)
 	}
-	backups, _ := h.s.Backups("chat-a")
 
-	// A release built for SDK 3 on a Sharkord that speaks 2: refused, with
-	// what to do, before the server is backed up or stopped.
+	// A release built for SDK 3 on a Sharkord that speaks 2 is Sharkord's to
+	// refuse: its reason reaches the admin, and the previous copy goes back.
+	journal = "[error] Failed to load plugin music-bot: This plugin was built for SDK v3, but this server runs SDK v2."
 	_, _, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGzSDK(t, "music-bot", "2.0.0", 3))
-	if err == nil || !strings.Contains(err.Error(), "update the server to a newer Sharkord first") {
+	if err == nil || !strings.Contains(err.Error(), "this server runs SDK v2") || !strings.Contains(err.Error(), "(1.0.0) is back") {
 		t.Fatalf("%v", err)
 	}
 	if got, _ := plugins.InstalledPlugin(inst.DataPath, "music-bot"); got.Version != "1.0.0" {
 		t.Fatalf("%+v", got)
 	}
-	if after, _ := h.s.Backups("chat-a"); len(after) != len(backups) {
-		t.Fatal("a refused plugin still backed the server up")
-	}
 
 	// The server moves to 0.0.35: the SDK 2 copy is named, here and in the
-	// health check, and an SDK 2 release is refused.
+	// health check.
 	inst.SharkordVersion = "0.0.35"
 	p := h.s.IncompatiblePlugins("chat-a")
 	if len(p) != 1 || p[0].Plugin != "music-bot" || !strings.Contains(p[0].Message, "built for SDK 3") {
@@ -227,9 +225,18 @@ func TestPluginSDKChange(t *testing.T) {
 	if !strings.Contains(keys(rep.Notices), "plugin-sdk:chat-a:music-bot") {
 		t.Fatalf("no plugin SDK notice in %s", keys(rep.Notices))
 	}
-	if _, _, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGz(t, "music-bot", "1.0.1")); err == nil || !strings.Contains(err.Error(), "built for SDK 3") {
-		t.Fatalf("%v", err)
+
+	// On a Sharkord newer than the manager knows, whose SDK is a guess, any
+	// plugin Sharkord loads goes in, and nothing is said about its SDK.
+	inst.SharkordVersion = "9.9.9"
+	journal = "[info] Plugin loaded: music-bot@v1.9.0 by x"
+	if _, note, err := h.s.InstallPluginFile(ctx, "chat-a", pluginTarGzSDK(t, "music-bot", "1.9.0", 99)); err != nil || note != "" {
+		t.Fatalf("%q %v", note, err)
 	}
+	if p := h.s.IncompatiblePlugins("chat-a"); len(p) != 0 {
+		t.Fatalf("%+v", p)
+	}
+	inst.SharkordVersion = "0.0.35"
 
 	// The SDK 3 release goes in and the notice clears.
 	journal = "[info] Plugin loaded: music-bot@v2.0.0 by x"
