@@ -56,10 +56,9 @@ func LatestTested() TestedVersion { return Tested[len(Tested)-1] }
 
 // FactsFor returns what the manager assumes about version v: its own entry
 // when it was checked, otherwise that of the newest checked version older
-// than v (or the oldest entry, for a version older than all of them). A
-// wrong plugin SDK guess is caught: a plugin's manifest is checked against
-// it, Sharkord refuses a plugin built for another SDK, and an install that
-// doesn't load is rolled back.
+// than v (or the oldest entry, for a version older than all of them). The
+// plugin SDK is only a guess then, so nothing may be refused or warned about
+// because of it: use FindTested for that.
 func FactsFor(v string) TestedVersion {
 	if t, ok := FindTested(v); ok {
 		return t

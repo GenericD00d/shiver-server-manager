@@ -143,19 +143,20 @@ Restoring unpacks beside the current data and swaps it in while the server is st
 
 The Shiver plugins page (Shiver plugins in the terminal menu, or `plugin catalog`) lists the plugins on offer: [Shiver](https://github.com/GenericD00d/Shiver) itself (the server half of the Shiver apps), [Shiver Temp Share](https://github.com/GenericD00d/shiver-temp-share) and [Shiver Media Player](https://github.com/GenericD00d/shiver-media-player), with each one's latest version and what every server has. The list is built into the manager, so a new plugin appears when you update the manager. Each plugin's latest release is read from GitHub and kept for an hour.
 
-Install or Update fetches the plugin's latest release, checks it against the checksum published with it and checks its manifest (the right plugin, the plugin SDK of the server's Sharkord), and installs it with plugins switched on. The server is backed up and restarted, and if Sharkord can't load the plugin the previous copy goes back. To install several at once, tick them and choose Install selected: the server is backed up and restarted once for the lot, and if Sharkord can't load one, every previous copy goes back. From the terminal: `plugin add <id> <plugin>...`. The Servers page marks a server with an update waiting with an (i). Remove a plugin in Sharkord's own Settings > Plugins, which also deletes the data it keeps.
+Install or Update fetches the plugin's latest release, checks it against the checksum published with it and checks its manifest (the right plugin, a valid version), and installs it with plugins switched on. The server is backed up and restarted, and if Sharkord can't load the plugin the previous copy goes back. To install several at once, tick them and choose Install selected: the server is backed up and restarted once for the lot, and if Sharkord can't load one, every previous copy goes back. From the terminal: `plugin add <id> <plugin>...`. The Servers page marks a server with an update waiting with an (i). Remove a plugin in Sharkord's own Settings > Plugins, which also deletes the data it keeps.
 
 The older `shiver install`, `shiver update` and `shiver status` commands still work for Shiver itself.
 
 ### Plugin SDK changes
 
 Each Sharkord release loads only plugins built for its own plugin SDK: 0.0.34 and older speak SDK 2,
-0.0.35 speaks SDK 3. The manager refuses a plugin built for another SDK before it changes anything,
-and says which side has to move: update the server's Sharkord first, or wait for a release of the
-plugin built for the server's SDK. A server updated to a Sharkord with a new SDK keeps running, but
+0.0.35 speaks SDK 3. The manager doesn't check this and installs whatever you choose. If Sharkord
+then refuses the plugin, the manager shows Sharkord's reason and puts the previous copy back, or
+removes the plugin if there wasn't one; the server has been backed up and restarted by then. A server updated to a Sharkord with a new SDK keeps running, but
 without the plugins built for the old one; `instance update` names them, and the health check warns
 about them until they're updated (`plugin add <id> <plugin>`, or `shiver update <id>`). Update
-Sharkord first, then the plugins, once releases built for the new SDK are out.
+Sharkord first, then the plugins, once releases built for the new SDK are out. On a Sharkord newer
+than the manager was tested with, these warnings aren't given.
 
 Sharkord 0.0.35 also switches off, on its first start, any plugin whose command, action or route
 access an admin had changed, so the access can be reviewed. The manager leaves it off; switch it
@@ -165,7 +166,7 @@ install, the manager says it may be switched off.
 
 ## Other plugins
 
-Servers > (a server's menu) > Install a plugin from a file uploads a Sharkord plugin as a .zip or .tar (.tar.gz, .tar.zst) and installs it the same way as Shiver: the archive must hold manifest.json, server/index.js and client/index.js (at the top or in one folder) and speak the plugin SDK of the server's Sharkord; the server is backed up, the plugin is swapped in while it's stopped and switched on, and if Sharkord can't load it the previous copy goes back. From the terminal: `plugin install <id> <file>`; `plugin list` shows what each server has. Only install plugins you trust: they run inside Sharkord with access to its data. Remove one in Sharkord's own Settings > Plugins.
+Servers > (a server's menu) > Install a plugin from a file uploads a Sharkord plugin as a .zip or .tar (.tar.gz, .tar.zst) and installs it the same way as Shiver: the archive must hold manifest.json, server/index.js and client/index.js (at the top or in one folder); the server is backed up, the plugin is swapped in while it's stopped and switched on, and if Sharkord can't load it the previous copy goes back. From the terminal: `plugin install <id> <file>`; `plugin list` shows what each server has. Only install plugins you trust: they run inside Sharkord with access to its data. Remove one in Sharkord's own Settings > Plugins.
 ## Health check and repair
 
 The health check runs every 5 minutes and from System > Health check: servers running and answering, encrypted servers waiting to be unlocked, container use, certificates (including renewals failing) and the self-signed root's expiry, the public address (when it changes, every server is restarted to announce the new one), firewall rules, site files, Caddy, free space and missing drives, plugins the server's Sharkord won't load (built for another plugin SDK), and new Sharkord and Shiver versions. Set `health alerts --webhook <url>` or `--email-to ... --smtp host:port` to be told when problems appear and clear.

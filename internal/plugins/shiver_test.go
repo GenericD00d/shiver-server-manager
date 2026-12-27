@@ -56,11 +56,8 @@ func TestUnpack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(root) != "shiver" || m.Version != "0.3.2" || m.Check(2) != nil {
+	if filepath.Base(root) != "shiver" || m.Version != "0.3.2" || m.Check() != nil {
 		t.Fatalf("%s %+v", root, m)
-	}
-	if m.Check(1) == nil {
-		t.Fatal("SDK mismatch accepted")
 	}
 	// Files at the top level work too.
 	flat := makeZip(t, map[string]string{"manifest.json": manifest, "server/index.js": "", "client/index.js": ""}, nil)
@@ -80,7 +77,7 @@ func TestUnpackRefusesUnsafeZips(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, m, err := Unpack(z, t.TempDir())
-			if err == nil && m.Check(2) == nil {
+			if err == nil && m.Check() == nil {
 				t.Fatal("accepted")
 			}
 		})

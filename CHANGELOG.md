@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The manager installs any plugin, whichever plugin SDK it was built for, and leaves it to Sharkord
+  to say whether it can load it. If it can't, you see Sharkord's reason and the previous copy goes
+  back. Before, a manager older than the server's Sharkord could refuse plugins that would have run.
+- The warnings about plugins a server's Sharkord won't load are given only for Sharkord versions the
+  manager was tested with.
+
 ## 0.4.2 (2026-12-21)
 
 ### Changed

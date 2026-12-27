@@ -60,7 +60,7 @@ func (a *App) pluginCmd() *cobra.Command {
 		Use:   "install <id> <file>",
 		Short: "Install or update a plugin on a server from a .zip or .tar(.gz/.zst) file",
 		Long: "The archive must hold a Sharkord plugin: manifest.json, server/index.js and client/index.js, at the top or in one folder. " +
-			"Its manifest must speak the plugin SDK of the server's Sharkord. The server is backed up, the plugin is swapped in while it's stopped, " +
+			"Any plugin SDK is accepted; Sharkord decides whether it can load the plugin. The server is backed up, the plugin is swapped in while it's stopped, " +
 			"and plugins (and this plugin) are switched on the first time. If Sharkord can't load it, the previous copy goes back. " +
 			"Only install plugins you trust: they run inside Sharkord with access to its data.",
 		Args: cobra.ExactArgs(2),
